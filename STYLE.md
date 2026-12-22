@@ -17,7 +17,7 @@ enlarged to look important, and every device on the page means one thing.
 | Name | Value | Used for |
 |---|---|---|
 | ink | `#14140F` | text, and every border round a control |
-| grey | `#6D6D64` | units, qualifiers, notes, anything secondary |
+| grey | `#6D6D64` | units, states, notes, anything secondary |
 | faint | `#9C9C93` | a value that is absent, the edge of a box you cannot change |
 | rule | `#D3D2CB` | every hairline: cells of a table, rows of a list, the recess in a field |
 | dashed | `#4A4A43` | the rule under a section heading |
@@ -59,7 +59,7 @@ tried and dropped: classifying cost more than it gave.
 |---|---|
 | face | JetBrains Mono, self-hosted, variable weight, antialiased |
 | size | 14 px for everything a recipe is made of |
-| weights | 400 body, 600 verbs, names, preparations, column headings; 700 the wordmark |
+| weights | 400 body, 600 steps, names, preparations, column headings; 700 the wordmark |
 | line height | 1.35, notes 1.25 |
 | figures | monospaced by the face, so every column of numbers lines up |
 
@@ -87,9 +87,9 @@ it is set.
 
 Rank comes from three means only:
 
-1. **weight** - a verb is 600, its note 400
-2. **colour** - a name is ink, its qualifier grey
-3. **position** - the verb above, the note below
+1. **weight** - a step is 600, an amount 400
+2. **colour** - a name is ink, its state grey
+3. **position** - what comes before stands above, what comes after to the right
 
 ## Depth
 
@@ -160,7 +160,7 @@ typed should not be drawn with the same edge as a control - and a tint that says
 what kind of identifier it is, so a recipe is told from a collection before either
 is read. The border is dotted in the tint's own hue, not in ink.
 
-The same treatment marks a **duration** in a verb, on the pale blue: one value
+The same treatment marks a **duration** behind a step, on the pale blue: one value
 lifted out of a line of words, which is what a tag is for. A preparation is not
 one - it is a cell of the table, marked by the wash and nothing else.
 
@@ -180,7 +180,7 @@ the value alone, because the column heading over it already says what it is.
 
 - Ingredients left aligned, steps **centred**. Centring is what makes a merge
   visible: a cell spanning four rows sits at their middle.
-- Amounts right aligned, unit grey between amount and name, qualifier grey after
+- Amounts right aligned, unit grey between amount and name, state grey after
   the name. The unit sits **tight to the amount** - 3px where every other cell
   keeps 7 - because a unit belongs to the number before it. The gap on the other
   side is the ordinary one: a unit and a name should be as far apart as any two
@@ -191,24 +191,22 @@ the value alone, because the column heading over it already says what it is.
   of slack, all of it falling between the unit and the name it belongs to.
 - An amount without a number (`nach Geschmack`) is grey, left aligned, and takes
   the amount and unit columns together.
-- Notes sit under their verb, centred, grey, balanced across lines.
-- **A duration in a verb is tagged**, on the pale blue tint. How long a step takes
-  is the one thing a cook looks for while the pan is already hot, and it is buried
-  in the middle of the words. Only the verb: a note holds asides like *rotate
-  every 20 min* and second opinions like *gesamt 70-80 min*, and marking those
-  would tag the same bake twice.
+- **A step's time is tagged**, on the pale blue tint, behind its heading. How long a
+  step takes is the one thing a cook looks for while the pan is already hot. Its text
+  is not in the table at all.
+- What an earlier step made, taken a second time, is a row by its name, in grey: it is
+  nothing to buy and nothing to weigh.
 - Nothing wraps in the ingredient column; the table scrolls sideways instead.
 - The head of the table is white and closed by a line of ink. Weight separates
   it from the body, not a fill.
-- **A preparation is a cell over the column of the step it comes before**, above
-  the line that names that column - which is when it happens. One belonging to
-  the **recipe** stands over the ingredient block: the same thing said about the
-  first step there is, and the block is what comes before every column there is.
+- **A preparation is a cell over the ingredient block**, above the line that heads
+  it: it comes before the first step, and the block is what comes before every
+  column there is.
 
   A cell, not a tag. It was drawn as one - a dotted edge, shrink-to-fit, floating
   over its column - and a tag is for one value lifted out of a line of words.
-  This is a thing to do, standing where the things to do stand: it fills its
-  column, takes the rules its neighbours take, and is told apart by the wash.
+  This is a thing to do, standing where the things to do stand: it takes the rules
+  its neighbours take, and is told apart by the wash.
 - The recipe's left edge is 3 px of accent. It is the one place a colour names
   what a box is rather than what state it is in.
 
@@ -217,10 +215,9 @@ content needs, and a step column is as wide as what stands in it, up to 240 px.
 Rows are at least 21 px with 2 px of vertical padding.
 
 **A column is as wide as what stands in it, up to 240 px**, and a name column as
-wide as its longest name up to 300. Both views size their columns by that one
-rule, so a recipe is the same shape written as read. Reading held the names to
+wide as its longest name up to 300. Reading once held the names to
 200 and every column to the width of the ingredient block, which wrapped a
-qualifier onto its own line and left half the table as air: a line of a recipe
+state onto its own line and left half the table as air: a line of a recipe
 should say itself in a line.
 
 The table is **as wide as it needs to be**, up to the width of the sheet. One
@@ -305,7 +302,7 @@ purpose - a recipe that runs on has to say so.
 
 The hold has to be paid for out of a narrow screen, so the three ingredient
 columns are capped there rather than fixed at 58 and 54 px, and the name wraps
-inside them. A qualifier drops to its own line.
+inside them. A state drops to its own line.
 
 ## Editing
 
@@ -406,9 +403,8 @@ inside them. A qualifier drops to its own line.
 - **Deleting says what else it would take** before it does it, because there is
   no undo: a step left holding nothing goes too, and so can the step above it.
 - The name of the recipe is a field in the heading; its yield, notes and
-  preparations are fields in the specification. A preparation that belongs to a
-  step is a field in that step's sheet, and one that belongs to the recipe is
-  written in the specification, so a band cell is not offered as a tap.
+  preparations are fields in the specification, so a band cell is not offered as a
+  tap.
 
 ## Fitting
 

@@ -22,10 +22,7 @@ function draw(card, grid, scale) {
   const height = 2 * (band.length + 1 + rows.length) + 1
   const sheet = { width, height, left, widths, chars: blank(width, height), h: [], v: [] }
 
-  band.forEach((entries, index) => {
-    for (const entry of entries)
-      box(sheet, entry.column, entry.columnSpan, index, 1, preparationText(entry.node), 'centre')
-  })
+  band.forEach((text, index) => box(sheet, 0, 1, index, 1, text, 'left'))
 
   const head = band.length
   box(sheet, 0, 1, head, 1, 'INGREDIENT', 'left')
@@ -49,18 +46,14 @@ function title(card) {
   return `${card.title}${card.yields ? ` (${card.yields})` : ''}${notes}`
 }
 
-function preparationText(node) {
-  return node.aside ? `${node.text} (${node.aside})` : node.text
-}
-
 function ingredientText(node, scale) {
   const amount = formatAmount(scaleAmount(node.amount, scale))
-  const name = node.aside ? `${node.name} (${node.aside})` : node.name
+  const name = node.state ? `${node.name} (${node.state})` : node.name
   return amount ? `${amount} ${name}` : name
 }
 
 function cellText(cell) {
-  return cell.node.aside ? `${cell.node.verb} (${cell.node.aside})` : cell.node.verb
+  return cell.node.time ? `${cell.node.title} (${cell.node.time})` : cell.node.title
 }
 
 function cellTexts(cells, column) {

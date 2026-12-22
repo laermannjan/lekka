@@ -36,13 +36,18 @@ const CHROMES = [
 const CARD = `# Pfannkuchen (12 Stück)
 * Pfanne vorheizen
 
-- braten 2 min je Seite
-  - verrühren
-    - Mehl (Type 550): 250 g
-    - Milch: 500 ml
-    - Eier: 2
-  - schmelzen
-    - Butter: 30 g
+## Teig verrühren
+- Mehl Type 550: 250 g
+- Milch: 500 ml
+- Eier: 2
+Glatt verrühren.
+
+## Butter schmelzen
+<
+- Butter: 30 g
+Butter in der Pfanne schmelzen.
+
+## Pfannkuchen braten (2 min je Seite)
 `
 
 /* A card too wide for the window, which is where reading and writing used to part
@@ -198,15 +203,20 @@ addEventListener('load', async () => {
 
   const title = document.querySelector('.recipe-title')?.textContent
   check('the recipe is open, under its name', title === 'Pfannkuchen', String(title))
-  // Each step read out as a sentence, and what it takes listed under it.
-  const steps = [...document.querySelectorAll('ol.method > li .sentence')].map((one) => one.textContent.replace(/\\s+/g, ' '))
-  check('its steps in the order they are done',
-    steps.join(' | ') === 'Pfanne vorheizen | Verrühren | Schmelzen | Braten 2 min je Seite',
-    steps.join(' | '))
+  // Each step under its heading, with how long it takes behind it in brackets.
+  const plain = (one) => one.textContent.replace(/\\s+/g, ' ')
+  const headings = () => [...document.querySelectorAll('ol.method > li .heading')].map(plain).join(' | ')
+  check('its steps in the order they are done, what comes before them first',
+    headings() === 'Before | Teig verrühren | Butter schmelzen | Pfannkuchen braten (2 min je Seite)', headings())
   const listed = () => [...document.querySelectorAll('ol.method > li .uses')]
     .map((list) => [...list.children].map((one) => [...one.children].map((part) => part.textContent).join(' ')).join(', '))
     .join(' | ')
-  check('and what each takes, under it', listed() === '250 g Mehl, 500 ml Milch, 2 Eier | 30 g Butter', listed())
+  check('what goes into one is listed under its heading', listed() === '250 g Mehl Type 550, 500 ml Milch, 2 Eier', listed())
+  const texts = () => [...document.querySelectorAll('ol.method > li .text')].map(plain).join(' | ')
+  check('and one thing alone is said in the text, with how much of it',
+    texts() === 'Pfanne vorheizen | Glatt verrühren. | 30 g Butter in der Pfanne schmelzen.', texts())
+  const lefts = [...document.querySelectorAll('ol.method > li :is(.heading, .uses, .text)')].map((one) => Math.round(one.getBoundingClientRect().left))
+  check('everything in a step starts at one left edge', new Set(lefts).size === 1, lefts.join())
   // An amount is a field to type in; what it says is its value, then its unit.
   const shows = (part) => [...part.querySelectorAll('input')].map((field) => field.value).concat(part.textContent).join(' ')
   const gathered = [...document.querySelectorAll('.overview .line')].map((one) => [...one.children].map(shows).join(' ').replace(/\\s+/g, ' ').trim())
@@ -225,6 +235,7 @@ addEventListener('load', async () => {
   check('one more makes one more, and every amount follows',
     count() === '13' && document.querySelector('.overview input').value === '271' && listed().startsWith('271 g Mehl'),
     \`\${count()}, \${document.querySelector('.overview input').value}, \${listed()}\`)
+  check('those in a text as well', texts().includes('33 g Butter') || texts().includes('32,5 g Butter') || texts().includes('32.5 g Butter'), texts())
   labelled('Less').click()
   await after(100)
   check('and one fewer takes it back', count() === '12' && listed().startsWith('250 g Mehl'), \`\${count()}, \${listed()}\`)
@@ -273,46 +284,64 @@ addEventListener('load', async () => {
   check('its name is a field', document.querySelector('.writer input.title')?.value === 'Pfannkuchen')
   check('and what comes before the first step is a line of the recipe, not a step',
     document.querySelector('.before-list input')?.value === 'Pfanne vorheizen')
-  const written = () => [...document.querySelectorAll('.writing > li .sentence')].map((one) => one.textContent.replace(/\\s+/g, ' ')).join(' | ')
-  check('its steps are listed as they are read', written() === 'Verrühren | Schmelzen | Braten 2 min je Seite', written())
-  const lines = [...document.querySelectorAll('.writing > li')].map((one) => Boolean(one.querySelector('.divider [aria-label^="Merge"]')))
+  const written = () => [...document.querySelectorAll('.writing > li .heading')].map(plain).join(' | ')
+  check('its steps are listed as they are read', written() === 'Teig verrühren | Butter schmelzen | Pfannkuchen braten (2 min je Seite)', written())
+  const lines = [...document.querySelectorAll('.writing > li')].map((one) => Boolean(one.querySelector('.head [aria-label^="Merge"]')))
   check('a step joins the one above only where that one goes straight into it', lines.join() === 'false,false,true', lines.join())
+  check('and nothing on the page says null', !document.querySelector('.writer').textContent.includes('null'))
 
-  // A step opened: its sentence typed plainly, the names it says found on their own.
-  document.querySelector('.writing > li .said').click()
+  // A step opened: its fields as they are, and an amount typed into its text taken out again.
+  const open = () => document.querySelector('dialog[open]')
+  const type = (selector, text) => {
+    const field = open().querySelector(selector)
+    field.value = text
+    field.dispatchEvent(new Event('input'))
+  }
+  document.querySelector('.writing > li .task').click()
   await after(300)
-  const sentence = document.querySelector('dialog[open] textarea.sentence')
-  sentence.value = 'Mehl und Milch glatt verrühren'
-  sentence.dispatchEvent(new Event('input'))
-  const ticked = [...document.querySelectorAll('dialog[open] .part:first-of-type .chip')].map((one) => \`\${one.textContent}:\${one.getAttribute('aria-pressed')}\`)
-  check('a step opened finds the names its sentence says', ticked.join(' ') === 'Mehl:true Milch:true Eier:false', ticked.join(' '))
+  check('a step opened has its heading, its ingredients and its text in fields',
+    open().querySelector('input.heading').value === 'Teig verrühren' && open().querySelectorAll('.row.ingredient').length === 3 && open().querySelector('textarea.words').value === 'Glatt verrühren.',
+    open().querySelector('input.heading').value)
+  type('input.heading', 'Teig rühren 5 min')
+  type('textarea.words', '250 g Mehl und Milch glatt verrühren')
   named('Done').click()
   await after(300)
-  check('and done, says it so', written().startsWith('Mehl und Milch glatt verrühren'), written())
+  check('done, its time stands behind it and no amount stays in its text',
+    written().startsWith('Teig rühren (5 min) | ') && plain(document.querySelector('.writing .text')) === 'Mehl und Milch glatt verrühren',
+    written() + ' / ' + plain(document.querySelector('.writing .text')))
 
-  // A step added under the last, then deleted, then taken back.
+  // A step added under the last: it carries on from it, and can be joined with it.
   ;[...document.querySelectorAll('.writing > li .add-step')].at(-1).click()
   await after(300)
-  const next = document.querySelector('dialog[open] textarea.sentence')
-  next.value = 'auf einem Teller anrichten'
-  next.dispatchEvent(new Event('input'))
+  const taken = [...open().querySelectorAll('.chip[aria-pressed="true"]')].map((one) => one.textContent.trim()).join()
+  check('a new step carries on from the one above it', taken === '3 · Pfannkuchen braten', taken)
+  type('input.heading', 'Pfannkuchen anrichten')
   named('Done').click()
   await after(300)
-  check('a step added under the last one comes after it', written().endsWith('Auf einem Teller anrichten'), written())
-  ;[...document.querySelectorAll('.writing > li .said')].at(-1).click()
+  check('and comes after it', written().endsWith('Pfannkuchen anrichten') && Boolean(labelled('Merge step 4 with step 3')), written())
+  ;[...document.querySelectorAll('.writing > li .task')].at(-1).click()
   await after(300)
   named('Delete step').click()
   await after(300)
-  check('a step deleted is gone, and can be had back', !written().includes('Teller') && Boolean(named('Undo')), written())
+  check('a step deleted is gone, and can be had back', !written().includes('anrichten') && Boolean(named('Undo')), written())
   named('Undo').click()
   await after(200)
-  check('and is back', written().endsWith('Auf einem Teller anrichten'), written())
+  check('and is back', written().endsWith('Pfannkuchen anrichten'), written())
+
+  // Cut in two, the new step takes what was ticked.
+  labelled('Split step 1').click()
+  await after(300)
+  open().querySelectorAll('.tick')[2].click()
+  open().querySelectorAll('input.heading')[1].value = 'Eier unterheben'
+  named('Split').click()
+  await after(300)
+  check('a step split stands as two', written().startsWith('Teig rühren (5 min) | Eier unterheben | '), written())
 
   named('Save').click()
   await after(800)
-  const read = [...document.querySelectorAll('ol.method > li .sentence')].map((one) => one.textContent.replace(/\\s+/g, ' '))
-  check('saved, the recipe reads as it was written', read.join(' | ') === 'Pfanne vorheizen | Mehl und Milch glatt verrühren | Schmelzen | Braten 2 min je Seite | Auf einem Teller anrichten', read.join(' | '))
-  check('and what comes before stands unnumbered', document.querySelector('ol.method .before .n')?.textContent === 'before')
+  check('saved, the recipe reads as it was written',
+    headings() === 'Before | Teig rühren (5 min) | Eier unterheben | Butter schmelzen | Pfannkuchen braten (2 min je Seite) | Pfannkuchen anrichten', headings())
+  check('with the ingredient that moved said in the text of its new step', texts().includes('| 2 Eier. |'), texts())
 
   const out = document.createElement('pre')
   out.id = 'checks'

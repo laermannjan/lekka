@@ -1,232 +1,131 @@
-import { parseAmount, formatAmount } from './amount.js'
+import { formatAmount } from './amount.js'
+import { contentLines, ParseError, parseHeadLine, parseIngredient, splitAside } from './line.js'
+import { parseNested } from './nested.js'
 
-export class ParseError extends Error {
-  constructor(message, line) {
-    super(message)
-    this.name = 'ParseError'
-    this.line = line
-  }
-}
+export { ParseError, splitAside }
 
-const INDENT = 2
+/**
+ * A card: `{ title, yields, notes, preparations, steps }`, its steps in the order they are
+ * done. A step is `{ title, time, ingredients, text, from }`:
+ *
+ *   title        what it is called, naming what comes out of it
+ *   time         how long all of it takes, as it is written, or null
+ *   ingredients  what is added in it: `{ name, state, amount }`
+ *   text         what to do, a line a paragraph; empty when the title says it all
+ *   from         the earlier steps whose results it takes, the steps themselves - or null,
+ *                which is the usual case: it carries on from the one before it
+ */
 
 /** .lekka text to a card. Throws ParseError on the first bad line. */
 export function parseCard(text) {
-  const card = { title: null, yields: null, notes: [], preparations: [], root: null }
-  const stack = []
-  let root = null
+  const lines = [...contentLines(text)]
+  // A card written before steps had headings nests them instead, and is still read.
+  if (lines.some(({ body }) => /^-(\s|$)/.test(body)) && !lines.some(({ body }) => body.startsWith('##')))
+    return parseNested(lines)
 
-  for (const { number, indent, body } of contentLines(text)) {
-    const marker = body[0]
-    if (indent === 0 && marker !== '-') {
-      parseHeadLine(card, marker, body.slice(1).trim(), number)
+  const card = { title: null, yields: null, notes: [], preparations: [], steps: [] }
+  let step = null
+  let at = 1
+  for (const { number, body } of lines) {
+    if (/^##(?!#)/.test(body)) {
+      if (step) finish(card, step, at)
+      step = open(body.slice(2), number)
+      card.steps.push(step)
+      at = number
       continue
     }
-    if (marker === '>') {
-      // The step above, said as a sentence: one line, right under its step.
-      const level = indent / INDENT
-      const owner = stack.length === level ? stack[level - 1] : null
-      if (!owner || owner.marker !== '-' || owner.children.length > 0 || owner.sentence !== undefined)
-        throw new ParseError('A sentence stands right under its step', number)
-      owner.sentence = body.slice(1).trim()
-      if (owner.sentence === '') throw new ParseError('A sentence needs words', number)
-      continue
-    }
-    if (marker !== '-' && marker !== '*')
-      throw new ParseError('Only steps, ingredients and preparations are indented', number)
-
-    if (indent % INDENT !== 0) throw new ParseError('Indent by two spaces per level', number)
-    const level = indent / INDENT
-    if (level > stack.length) throw new ParseError('Indentation skips a level', number)
-
-    const node = { marker, text: body.slice(1).trim(), line: number, children: [] }
-    if (level === 0) {
-      if (root) throw new ParseError('A card has one outermost line', number)
-      root = node
-    } else {
-      stack[level - 1].children.push(node)
-    }
-    stack[level] = node
-    stack.length = level + 1
+    const [, marker, rest] = /^([#>*<-])(?:\s+(.*))?$/.exec(body) ?? [null, null, body]
+    if (step) inStep(card, step, marker, rest?.trim() ?? '', body, number)
+    else parseHeadLine(card, marker, rest?.trim() ?? '', number)
   }
-
   if (!card.title) throw new ParseError('A card needs a title', 1)
-  card.root = root && toNode(root)
+  if (step) finish(card, step, at)
   return card
 }
 
-function* contentLines(text) {
-  for (const [index, content] of text.split('\n').entries()) {
-    if (content.trim() === '') continue
-    yield {
-      number: index + 1,
-      indent: content.length - content.trimStart().length,
-      body: content.trim(),
-    }
-  }
+function open(heading, number) {
+  const { text, aside } = splitAside(heading)
+  if (text === '') throw new ParseError('A step needs a heading', number)
+  return { title: text, time: aside, ingredients: [], text: '', from: null }
 }
 
-function parseHeadLine(card, marker, rest, number) {
-  switch (marker) {
-    case '#': {
-      if (card.title) throw new ParseError('A card has one title', number)
-      const { text, aside } = splitAside(rest)
-      card.title = text
-      card.yields = aside
-      return
-    }
-    case '>':
-      return void card.notes.push(rest)
-    case '*':
-      return void card.preparations.push({ kind: 'preparation', ...splitAside(rest) })
-    default:
-      throw new ParseError('A line starts with #, >, * or -', number)
-  }
+function inStep(card, step, marker, rest, body, number) {
+  if (marker === '-') return void step.ingredients.push(parseIngredient(rest, number))
+  if (marker === '<') return void (step.from = resolve(card, step, rest, number))
+  if (marker) throw new ParseError('In a step, a line is an ingredient, what it takes, or its text', number)
+  step.text = step.text ? `${step.text}\n${body}` : body
 }
 
-function toNode(raw) {
-  if (raw.marker === '*') {
-    if (raw.children.length > 0) throw new ParseError('A preparation has no inputs', raw.line)
-    const { text, aside } = splitAside(raw.text)
-    if (text === '') throw new ParseError('A preparation needs a text', raw.line)
-    return { kind: 'preparation', text, aside }
-  }
-
-  if (raw.children.length > 0) {
-    const { text, aside } = splitAside(raw.text)
-    if (text === '') throw new ParseError('A step needs a verb', raw.line)
-    const children = raw.children.map(toNode)
-    if (children.every((child) => child.kind === 'preparation'))
-      throw new ParseError('A step needs an ingredient', raw.line)
-    return { kind: 'step', verb: text, aside, ...(raw.sentence ? { sentence: raw.sentence } : {}), children }
-  }
-  if (raw.sentence) throw new ParseError('A step needs an ingredient', raw.line)
-
-  const colon = raw.text.indexOf(':')
-  const head = colon === -1 ? raw.text : raw.text.slice(0, colon)
-  const { text, aside } = splitAside(head)
-  if (text === '') throw new ParseError('An ingredient needs a name', raw.line)
-  return {
-    kind: 'ingredient',
-    name: text,
-    aside,
-    amount: colon === -1 ? null : parseAmount(raw.text.slice(colon + 1)),
-  }
+/** The steps a `<` line names, by heading or by number; none named, it starts anew. */
+function resolve(card, step, names, number) {
+  const earlier = card.steps.filter((one) => one !== step)
+  const found = names.split(',').map((name) => name.trim()).filter(Boolean).map((name) => {
+    const one = /^\d+$/.test(name) ? earlier[Number(name) - 1] : earlier.findLast((each) => each.title === name)
+    if (!one) throw new ParseError(`No earlier step is called ${name}`, number)
+    return one
+  })
+  return [...new Set(found)]
 }
 
-export function splitAside(text) {
-  const match = /^(.*?)\s*\(([^()]*)\)$/.exec(text.trim())
-  return match ? { text: match[1], aside: match[2] } : { text: text.trim(), aside: null }
+/** A step with all its lines read: what it takes, said as short as it goes, and something at all. */
+function finish(card, step, number) {
+  step.from = usual(card.steps, step)
+  const starts = step.from?.length === 0 || step === card.steps[0]
+  if (starts && step.ingredients.length === 0) throw new ParseError(`A step needs an ingredient: ${step.title}`, number)
+}
+
+/** What a step takes, as it is kept: null where it only carries on from the one before. */
+export function usual(steps, step) {
+  const at = steps.indexOf(step)
+  if (at === 0) return null
+  return step.from?.length === 1 && step.from[0] === steps[at - 1] ? null : step.from
+}
+
+/**
+ * What every step takes from before, worked out: what it names, or else the one before it.
+ * Everything ends in one dish, so the last step takes whatever no other one did.
+ */
+export function flowOf(steps) {
+  const flow = new Map()
+  const taken = new Set()
+  for (const [at, step] of steps.entries()) {
+    const takes = at === 0 ? [] : (step.from ?? [steps[at - 1]])
+    flow.set(step, takes)
+    for (const one of takes) taken.add(one)
+  }
+  const last = steps.at(-1)
+  if (last) {
+    const loose = steps.filter((step) => step !== last && !taken.has(step))
+    const all = new Set([...flow.get(last), ...loose])
+    flow.set(last, steps.filter((step) => all.has(step)))
+  }
+  return flow
 }
 
 /** A card to canonical .lekka text. Inverse of parseCard. */
 export function formatCard(card) {
   const lines = [withAside(`# ${card.title}`, card.yields)]
   for (const note of card.notes) lines.push(`> ${note}`)
-  for (const prep of card.preparations) lines.push(withAside(`* ${prep.text}`, prep.aside))
-  if (card.root) lines.push('', ...formatNode(card.root, 0))
+  for (const preparation of card.preparations) lines.push(`* ${preparation}`)
+  for (const step of card.steps) {
+    lines.push('', withAside(`## ${step.title}`, step.time))
+    const from = usual(card.steps, step)
+    if (from) lines.push(['<', from.map((one) => called(card.steps, one)).join(', ')].join(' ').trim())
+    for (const { name, state, amount } of step.ingredients) {
+      const much = formatAmount(amount)
+      lines.push(withAside(`- ${name}`, state) + (much ? `: ${much}` : ''))
+    }
+    if (step.text) lines.push(step.text)
+  }
   return lines.join('\n') + '\n'
 }
 
-function* formatNode(node, level) {
-  const indent = '  '.repeat(level)
-  if (node.kind === 'preparation') {
-    yield withAside(`${indent}* ${node.text}`, node.aside)
-    return
-  }
-  if (node.kind === 'step') {
-    yield withAside(`${indent}- ${node.verb}`, node.aside)
-    if (node.sentence) yield `${indent}  > ${node.sentence}`
-    for (const child of node.children) yield* formatNode(child, level + 1)
-    return
-  }
-  const amount = formatAmount(node.amount)
-  yield withAside(`${indent}- ${node.name}`, node.aside) + (amount ? `: ${amount}` : '')
+/** A step by its heading, or by its number where the heading would not find it again. */
+function called(steps, step) {
+  const clear = !step.title.includes(',') && !/^\d+$/.test(step.title)
+  return clear && steps.filter((one) => one.title === step.title).length === 1 ? step.title : String(steps.indexOf(step) + 1)
 }
 
 function withAside(text, aside) {
   return aside === null || aside === undefined ? text : `${text} (${aside})`
-}
-
-/**
- * A recipe as JSON (`recipe.schema.json`) to .lekka text. The JSON is the card itself: a
- * step is `{step, aside, children}`, an ingredient `{ingredient, aside, amount}`, a
- * preparation `{preparation, aside}`. Where it came from and what else it is called have
- * fields of their own, and become notes until the format has a line for them.
- *
- * What the schema asks and the text cannot hold is refused here: brackets, which the text
- * would read as an aside, and a colon in a name, which it would read as the amount. What
- * an assistant gets wrong only in form is forgiven, since nobody is there to be told: a
- * preparation written as just its words, a step that nothing goes into, which is a
- * preparation whatever it was called, and a brace around a word that is none of its
- * step's ingredients, which is that word. The rest is left to the text it becomes, which
- * is parsed like any other.
- */
-export function formatJson(json) {
-  if (!isObject(json)) throw new ParseError('A recipe is an object', 1)
-  if (!isObject(json.root)) throw new ParseError('A recipe needs a root step', 1)
-  const source = words(json.source)
-  const aliases = list(json.aliases).map(words).filter(Boolean)
-  return formatCard({
-    title: plain(json.title, 'title'),
-    yields: plain(json.yields, 'yields') || null,
-    notes: [
-      ...list(json.notes).map(words),
-      ...(source ? [`source: ${source}`] : []),
-      ...(aliases.length > 0 ? [`aliases: ${aliases.join(', ')}`] : []),
-    ],
-    preparations: list(json.preparations).map((entry) => {
-      const node = nodeFromJson(entry, true)
-      if (node.kind !== 'preparation') throw new ParseError('Only preparations come before everything', 1)
-      return node
-    }),
-    root: nodeFromJson(json.root),
-  })
-}
-
-/** `inside` is whether the node stands under a step or before them all, rather than last. */
-function nodeFromJson(json, inside = false) {
-  if (typeof json === 'string' && inside) return { kind: 'preparation', text: plain(json, 'preparation'), aside: null }
-  if (!isObject(json)) throw new ParseError('A step, an ingredient or a preparation is an object', 1)
-  const aside = plain(json.aside, 'aside') || null
-  if ('step' in json) {
-    const verb = plain(json.step, 'step')
-    if (list(json.children).length === 0) {
-      if (inside) return { kind: 'preparation', text: verb, aside }
-      throw new ParseError(`A step needs an ingredient: ${verb}`, 1)
-    }
-    const children = list(json.children).map((child) => nodeFromJson(child, true))
-    const takes = children.filter((child) => child.kind === 'ingredient').map((child) => child.name)
-    const sentence = words(json.sentence).replace(/\{([^{}]*)\}/g, (brace, name) => (takes.includes(name) ? brace : name))
-    return { kind: 'step', verb, aside, ...(sentence ? { sentence } : {}), children }
-  }
-  if ('ingredient' in json) {
-    const name = plain(json.ingredient, 'ingredient')
-    if (name.includes(':')) throw new ParseError(`An ingredient's name holds no colon: ${name}`, 1)
-    // An assistant asked for `"250 g"` will sometimes split it anyway.
-    const amount = [json.amount, json.unit].map(words).filter(Boolean).join(' ')
-    return { kind: 'ingredient', name, aside, amount: parseAmount(amount) }
-  }
-  if ('preparation' in json) return { kind: 'preparation', text: plain(json.preparation, 'preparation'), aside }
-  throw new ParseError('Each entry is a step, an ingredient or a preparation', 1)
-}
-
-/** One line of text, whatever arrived: a line break inside a value would start a new one. */
-function words(value) {
-  return value === null || value === undefined ? '' : String(value).replace(/\s+/g, ' ').trim()
-}
-
-/** Words that will stand where the text reads brackets as an aside. */
-function plain(value, what) {
-  const text = words(value)
-  if (/[()]/.test(text)) throw new ParseError(`The ${what} holds no brackets: ${text}`, 1)
-  return text
-}
-
-function list(value) {
-  return Array.isArray(value) ? value : []
-}
-
-function isObject(value) {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

@@ -14,7 +14,7 @@ import { openGrants } from '../server/grants.js'
 import { openStore } from '../server/store.js'
 import { handler } from '../server/http.js'
 
-const CARD = '# Dinkelquarkbrot (1 Kastenbrot)\n\n- backen\n  - Mehl: 300 g\n'
+const CARD = '# Dinkelquarkbrot (1 Kastenbrot)\n\n## Backen\n- Mehl: 300 g\n'
 
 async function serve(options = {}) {
   const where = await mkdtemp(join(tmpdir(), 'lekka-'))
@@ -100,7 +100,7 @@ test('a card as JSON with words around it is taken for the JSON', async (t) => {
   const { call, close } = await serve()
   t.after(close)
 
-  const json = { title: 'Dinkelquarkbrot', yields: '1 Kastenbrot', root: { step: 'backen', children: [{ ingredient: 'Mehl', amount: '300 g' }] } }
+  const json = { title: 'Dinkelquarkbrot', yields: '1 Kastenbrot', steps: [{ step: 'Backen', ingredients: [{ name: 'Mehl', amount: '300 g' }] }] }
   const made = await call('/api/cards', { method: 'POST', body: `Here is the recipe:\n\n${JSON.stringify(json, null, 2)}\n\nEnjoy!` })
   assert.equal(made.status, 201)
   const { id } = await made.json()
@@ -111,7 +111,7 @@ test('a card may arrive as JSON, and is stored as text', async (t) => {
   const { call, close } = await serve()
   t.after(close)
 
-  const json = { title: 'Dinkelquarkbrot', yields: '1 Kastenbrot', root: { step: 'backen', children: [{ ingredient: 'Mehl', amount: '300 g' }] } }
+  const json = { title: 'Dinkelquarkbrot', yields: '1 Kastenbrot', steps: [{ step: 'Backen', ingredients: [{ name: 'Mehl', amount: '300 g' }] }] }
   const made = await call('/api/cards', { method: 'POST', body: JSON.stringify(json) })
   assert.equal(made.status, 201)
   const { id } = await made.json()
@@ -121,9 +121,9 @@ test('a card may arrive as JSON, and is stored as text', async (t) => {
   assert.equal(broken.status, 400)
   assert.match(await broken.text(), /^not JSON: /)
 
-  const empty = await call('/api/cards', { method: 'POST', body: '{"title": "A", "root": {"step": "backen"}}' })
+  const empty = await call('/api/cards', { method: 'POST', body: '{"title": "A", "steps": [{"step": "Backen"}]}' })
   assert.equal(empty.status, 400)
-  assert.match(await empty.text(), /A step needs an ingredient/)
+  assert.match(await empty.text(), /needs a step/)
 })
 
 test('the guide is served to anyone, and only when there is one', async (t) => {
@@ -138,11 +138,6 @@ test('the guide is served to anyone, and only when there is one', async (t) => {
   t.after(without.close)
   assert.equal((await without.call('/api/guide')).status, 404)
 })
-
-
-
-
-
 
 test('a create token, when set, is required to create but not to read', async (t) => {
   const { call, close } = await serve({ createToken: 'let-me-in' })
@@ -254,7 +249,7 @@ test('a name is written into the head as text, not as markup', async (t) => {
 
   const title = 'Brot & "Butter" <script>'
   const { id } = await (
-    await call('/api/cards', { method: 'POST', body: `# ${title}\n\n- backen\n  - Mehl: 1 g\n` })
+    await call('/api/cards', { method: 'POST', body: `# ${title}\n\n## Backen\n- Mehl: 1 g\n` })
   ).json()
 
   const html = await (await call(`/r/${id}`)).text()

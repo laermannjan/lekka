@@ -1,6 +1,6 @@
-import { gather, phrase, stepsOf } from './recipe.js'
+import { gather, stepsOf } from './recipe.js'
 import { t } from './i18n.js'
-import { arcOffset, before, divider, element, icon, menuItem, overview, picture, ring, roundButton, said, slide, uses } from './ui.js'
+import { arcOffset, before, element, heading, icon, menuItem, overview, picture, ring, roundButton, slide, task } from './ui.js'
 
 /**
  * Cooking: one recipe at a time, a step at a time, with its timers.
@@ -43,8 +43,8 @@ export function begin(id, card, factor) {
 
 /**
  * The cook screen: the recipe's own list, walked through. The step done last fades out
- * above, the one to do now stands large, what it takes listed under it, and the next few
- * wait below - so where you are is never lost, and what comes is never a surprise.
+ * above, the one to do now stands large, as the recipe reads it, and the next few wait
+ * below - so where you are is never lost, and what comes is never a surprise.
  * Timers left running on other steps stand at the top, and lead back to their step. On a
  * wide screen every step stands down the side instead, with its timer, a click from it.
  *
@@ -63,7 +63,7 @@ export function renderCook(card, session, on) {
     sound()
     on.redraw({
       ...session,
-      timers: { ...session.timers, [at]: { ends: Date.now() + step.time.from * 1000, total: step.time.from, title: step.title } },
+      timers: { ...session.timers, [at]: { ends: Date.now() + step.timer.from * 1000, total: step.timer.from, title: step.title } },
     })
   }
   const stopTimer = () => {
@@ -122,12 +122,10 @@ export function renderCook(card, session, on) {
         ? element('div', 'done', undefined, [icon('check', 16), element('span', 'title', steps[at - 2].title)])
         : null,
       element('article', 'now', undefined, [
-        divider(at),
-        element('p', 'sentence', undefined, said(phrase(step))),
-        step.time ? timerControl(step, timer, timer ? stopTimer : startTimer) : null,
-        step.ingredients.length ? uses(step.ingredients, session.factor) : null,
+        task(step, session.factor),
+        step.timer ? timerControl(step, timer, timer ? stopTimer : startTimer) : null,
       ]),
-      ...steps.slice(at, at + 3).map((one) => element('div', 'later', undefined, [divider(one.n), element('p', 'title', one.title)])),
+      ...steps.slice(at, at + 3).map((one) => element('div', 'later', undefined, [element('span', 'n', String(one.n)), heading(one, 'p')])),
     ]),
     element('div', 'foot', undefined, [previous, next]),
   ]
@@ -136,7 +134,7 @@ export function renderCook(card, session, on) {
 /** A step's timer: a button that starts it, then the time left and a button to stop it. */
 function timerControl(step, timer, toggle) {
   if (!timer) {
-    const start = element('button', 'timer-start', undefined, [icon('play', 16), t('Start {time} timer', { time: step.time.text })])
+    const start = element('button', 'timer-start', undefined, [icon('play', 16), t('Start {time} timer', { time: step.timer.text.replace('-', '–') })])
     start.type = 'button'
     start.onclick = toggle
     return start

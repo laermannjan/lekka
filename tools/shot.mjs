@@ -35,13 +35,18 @@ const CHROMES = [
 const CARD = `# Pfannkuchen (12 Stück)
 * Pfanne vorheizen
 
-- braten (2 min je Seite)
-  - verrühren
-    - Mehl (Type 550): 250 g
-    - Milch: 500 ml
-    - Eier: 2
-  - schmelzen
-    - Butter: 30 g
+## Teig verrühren
+- Mehl Type 550: 250 g
+- Milch: 500 ml
+- Eier: 2
+Glatt verrühren.
+
+## Butter schmelzen
+<
+- Butter: 30 g
+Butter in der Pfanne schmelzen.
+
+## Pfannkuchen braten (2 min je Seite)
 `
 
 /** Each scene is a heading and something to put under it, drawn one above the other. */
@@ -52,6 +57,8 @@ import { renderReading } from './read.js'
 
 const TEXT = ${JSON.stringify(CARD)}
 const screen = document.getElementById('screen')
+// The table is still drawn as the datasheet, whose rules reach only what is inside one.
+screen.classList.add('datasheet')
 scene('Card view', wrap(renderCard(parseCard(TEXT), 1)))
 
 // The same card in a box too narrow for it, which is the only way the reading

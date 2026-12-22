@@ -30,11 +30,12 @@ export function formatAmount(amount) {
 /**
  * An amount as it is read rather than written: what is measured in spoons, cups or litres
  * shows its fractions - ½ TL, 1¼ l - since nobody fills 0,3 of a spoon, and so does a
- * count. Grams and millilitres stay as a scale shows them.
+ * count. Grams and millilitres stay as a scale shows them. A range is set with a dash.
  */
 export function showAmount(amount) {
-  if (!amount || amount.kind === 'words' || !SPOONED.test(amount.unit)) return formatAmount(amount)
-  const number = amount.kind === 'range' ? `${fraction(amount.from)}-${fraction(amount.to)}` : fraction(amount.value)
+  if (!amount || amount.kind === 'words') return formatAmount(amount)
+  const say = SPOONED.test(amount.unit) ? fraction : formatNumber
+  const number = amount.kind === 'range' ? `${say(amount.from)}–${say(amount.to)}` : say(amount.value)
   return amount.unit ? `${number} ${amount.unit}` : number
 }
 

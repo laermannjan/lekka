@@ -2,9 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/laermannjan/lekka/blob/main/recipe.schema.json",
   "title": "lekka recipe",
-  "description": "A recipe as a flow: ingredients go into a step, its result goes into the next step, and the last step finishes the dish. GUIDE.md says how to write one.",
+  "description": "A recipe as its steps, in the order they are done. GUIDE.md says how to write one.",
   "type": "object",
-  "required": ["title", "root"],
+  "required": ["title", "steps"],
   "additionalProperties": false,
   "properties": {
     "title": {
@@ -27,83 +27,77 @@
       "items": { "type": "string", "minLength": 1 }
     },
     "notes": {
-      "description": "What is worth knowing about the recipe as a whole and is not part of the flow.",
+      "description": "What is worth knowing about the recipe and is nothing to do: how long it keeps, what it goes with.",
       "type": "array",
       "items": { "type": "string", "minLength": 1 }
     },
     "preparations": {
-      "description": "What to know or do before the first step, in the order it is done: when to start (\"start the evening before\"), a tin to ready, an oven to heat for a bake that begins at once. The only place for a preparation: what happens later is said in the sentence of the step it happens during.",
+      "description": "What must be known or done before the first step, and of which nothing ends up in the food: \"Start the evening before\", \"Grease a loaf tin\".",
       "type": "array",
-      "items": { "$ref": "#/$defs/preparation" }
+      "items": { "type": "string", "minLength": 1 }
     },
-    "root": {
-      "description": "The last step. Everything else flows into it.",
-      "$ref": "#/$defs/step"
+    "steps": {
+      "description": "The steps in the order they are done. Each carries on from the one before it, unless its \"from\" says otherwise.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/step" }
     }
   },
   "$defs": {
-    "aside": {
-      "description": "What you must know but do not do. On a step: how, or until when (\"covered\", \"until doubled\"), shown beside it in the table; say it in its sentence too. On an ingredient: what matters before cooking, to choose, buy or prepare it (\"Type 550\", \"chopped\"); it is shown with the ingredient list, never in the steps.",
-      "type": "string",
-      "pattern": "^[^()]+$"
-    },
     "step": {
-      "description": "Something done to what flows into it. At least one ingredient must flow into it, directly or through earlier steps.",
+      "description": "One logical group of instructions on a set of things: ingredients added now, what earlier steps made, or both. A new one begins only when something new goes in after a state has been reached, or when waiting begins or ends.",
       "type": "object",
-      "required": ["step", "children"],
+      "required": ["step"],
       "additionalProperties": false,
       "properties": {
         "step": {
-          "description": "The short form, the verb first, then its parameters: \"bake 200 °C 40 min\". It labels the step in the table, and its time becomes a timer.",
+          "description": "The heading: two to four words that name what comes out of it, \"Make the dough\". No numbers, no time.",
           "type": "string",
           "pattern": "^[^()]+$"
         },
-        "sentence": {
-          "description": "The step as a cook would write it, in the recipe's language: every ingredient this step takes named once in braces, exactly as its name is written: \"mix {flour}, {salt} and {dry yeast}\". No amounts: each ingredient is listed under the sentence with its own. What earlier steps made is named in plain words, \"the dough\"; what to do meanwhile is said too, \"meanwhile heat the oven to 220 °C\". Lower case, no full stop.",
+        "time": {
+          "description": "How long all of the step takes, when the cook has to wait or watch the clock: \"30 min\", \"12-16 h\", \"2 min per side\". It becomes a timer.",
           "type": "string",
           "minLength": 1
         },
-        "aside": { "$ref": "#/$defs/aside" },
-        "children": {
-          "description": "What flows into this step, in the order it joins: ingredients and earlier steps.",
+        "from": {
+          "description": "Leave it out when the step carries on from the one before, which is the usual case. Otherwise the headings of the earlier steps whose results it takes; empty when something of its own starts here.",
           "type": "array",
-          "minItems": 1,
-          "items": {
-            "oneOf": [
-              { "$ref": "#/$defs/step" },
-              { "$ref": "#/$defs/ingredient" }
-            ]
-          }
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "ingredients": {
+          "description": "What goes in during this step, in the order it goes in. Leave it out when nothing new does.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/ingredient" }
+        },
+        "text": {
+          "description": "What to do, in full sentences, with heat, how and until when. Only what heading, time and ingredients do not say; leave it out when they say it all. Never an ingredient's amount.",
+          "type": "string",
+          "minLength": 1
         }
       }
     },
     "ingredient": {
-      "description": "One use of something that goes into the food. Used twice, it is two ingredients.",
+      "description": "Something you can take in your hand without having done any work on it, in the step it goes into. Used in two steps, it is an ingredient of both.",
       "type": "object",
-      "required": ["ingredient"],
+      "required": ["name"],
       "additionalProperties": false,
       "properties": {
-        "ingredient": {
-          "description": "What you reach for when the step comes, and all the step shows besides the amount: a noun and any word that changes which thing you take (\"black pepper\", \"lukewarm water\"). What matters only before cooking goes in the aside.",
+        "name": {
+          "description": "What you would buy: a noun and what tells it from others, \"black pepper\", \"wheat flour type 550\". The same thing has the same name in every step. No work done to it: \"onions\", not \"diced onions\".",
           "type": "string",
           "pattern": "^[^():]+$"
         },
-        "aside": { "$ref": "#/$defs/aside" },
         "amount": {
           "description": "A number and a unit (\"250 g\"), a range (\"40-60 g\"), a count (\"2\"), or words (\"to taste\"). Decimals, not fractions: \"0.5 l\". Leave it out when there is none.",
           "type": "string",
           "minLength": 1
+        },
+        "state": {
+          "description": "What it simply is the moment it goes in, almost always how warm: \"35 °C\", \"boiling\", \"cold\". Rarely needed, and never work.",
+          "type": "string",
+          "pattern": "^[^():]+$"
         }
-      }
-    },
-    "preparation": {
-      "description": "Something to know or do before the first step, that nothing flows from: \"start the evening before\", \"grease a loaf tin\".",
-      "type": "object",
-      "required": ["preparation"],
-      "additionalProperties": false,
-      "properties": {
-        "preparation": { "type": "string", "pattern": "^[^()]+$" },
-        "aside": { "$ref": "#/$defs/aside" }
       }
     }
   }

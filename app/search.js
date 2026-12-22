@@ -1,6 +1,7 @@
 import { formatAmount } from './amount.js'
 import { aboutOf, stepsOf } from './recipe.js'
 import { t } from './i18n.js'
+import { fold } from './words.js'
 
 /**
  * Recipes that answer a query, each once, with the best reason it answers: its name, then
@@ -31,19 +32,19 @@ function reasonFor(card, wanted) {
   const steps = stepsOf(card)
   for (const step of steps)
     for (const ingredient of step.ingredients)
-      if (has(ingredient.name) || has(ingredient.aside)) {
+      if (has(ingredient.name) || has(ingredient.state)) {
         const amount = formatAmount(ingredient.amount)
         return { rank: 3, why: { label: t('Ingredient'), text: amount ? `${ingredient.name}, ${amount}` : ingredient.name } }
       }
 
-  const step = steps.find((one) => has(one.title) || has(one.aside))
-  if (step)
-    return { rank: 4, why: { label: t('Step {n}', { n: step.n }), text: step.aside ? `${step.title}, ${step.aside}` : step.title } }
+  const named = steps.find((one) => has(one.title))
+  if (named) return { rank: 4, why: { label: t('Step {n}', { n: named.n }), text: named.title } }
+
+  const step = steps.find((one) => has(one.text))
+  if (step) {
+    const line = step.text.split(/\n|(?<=[.!?])\s/).find(has) ?? step.text
+    return { rank: 5, why: { label: t('Step {n}', { n: step.n }), text: line } }
+  }
 
   return null
-}
-
-/** Lower case, accents gone, `ß` as `ss`: how a hurried search is typed. */
-export function fold(text) {
-  return text.toLocaleLowerCase('de').normalize('NFD').replace(/\p{M}/gu, '').replace(/ß/g, 'ss')
 }

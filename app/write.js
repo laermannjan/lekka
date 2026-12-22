@@ -1,20 +1,18 @@
-import { splitAside } from './card.js'
 import { t } from './i18n.js'
-import { phrase, stepsOf } from './recipe.js'
-import { divider, element, icon, menuItem, said, slide, uses } from './ui.js'
+import { stepsOf } from './recipe.js'
+import { element, icon, menuItem, slide, task, uses } from './ui.js'
 import {
-  deleteStep, ingredientOf, ingredientsOf, insertAfter, joined, merge, mergeable, moveIngredient,
-  named, parentOf, rowOf, setStep, shortOf, sources, split, stepsIn, storedForm, unbraced, validate,
+  deleteStep, ingredientOf, insertAfter, joined, merge, mergeable, moveIngredient, rowOf,
+  setStep, sources, split, storedForm, takenBy, validate,
 } from './edit.js'
 
 /**
  * Writing a recipe, new or not: the recipe as it is read, with every part of it in reach.
  *
  * What it is called, how much it makes and what comes before the first step are fields at
- * the top. Each step is drawn as it reads, and a tap on its words or what goes in opens
- * it in a sheet. Its line carries what joins it to the step above; a cut beside its words
- * splits it; `+ Step` under it puts a new one after it. A new recipe is the same page with
- * nothing in it yet.
+ * the top. Each step is drawn as it reads, and a tap on it opens it in a sheet. Beside its
+ * heading stand what joins it to the step above and what cuts it in two; `+ Step` under it
+ * puts a new one after it. A new recipe is the same page with nothing in it yet.
  *
  * The screen owns its repaint. Everything else in the app rebuilds from the link, which
  * would re-read the recipe from the server and lose the draft, so this is one element that
@@ -33,22 +31,20 @@ export function renderWriter({ draft, fresh = false, onSave, onClose }) {
     if (faults.length) faults = validate(current)
     paint()
   }
-  const number = (step) => stepsIn(current).indexOf(step) + 1
+  const number = (step) => current.steps.indexOf(step) + 1
 
   function paint() {
-    const steps = stepsIn(current)
-    const entries = new Map()
-    for (const strand of current.strands)
-      for (const entry of stepsOf({ preparations: [], root: strand })) entries.set(entry.node, entry)
-
-    box.replaceChildren(
+    const steps = stepsOf(current)
+    const parts = [
       bar(),
       fields(),
       steps.length ? element('p', 'lead', t('Tap a step to change it.')) : null,
-      element('ol', 'method writing', undefined, steps.length ? steps.map((step, index) => stepItem(step, index + 1, entries.get(step))) : [first()]),
+      element('ol', 'method writing', undefined, steps.length ? steps.map((entry, index) => stepItem(current.steps[index], entry)) : [first()]),
       report(),
       undo,
-    )
+    ]
+    // A part there is none of is left out: the page would write "null" for it.
+    box.replaceChildren(...parts.filter(Boolean))
   }
 
   function bar() {
@@ -100,7 +96,7 @@ export function renderWriter({ draft, fresh = false, onSave, onClose }) {
         element('div', 'before-list', undefined, [
           ...current.preparations.map(beforeRow),
           add(t('Preparation'), () => {
-            current.preparations = [...current.preparations, { kind: 'preparation', text: '', aside: null }]
+            current.preparations = [...current.preparations, '']
             dirty = true
             paint()
             ;[...box.querySelectorAll('.before-list input')].at(-1)?.focus()
@@ -113,9 +109,8 @@ export function renderWriter({ draft, fresh = false, onSave, onClose }) {
   }
 
   function beforeRow(prep, index) {
-    const field = input('', prep.aside ? `${prep.text} (${prep.aside})` : prep.text, t('e.g. start the evening before'), (text) => {
-      const { text: body, aside } = splitAside(text.trim())
-      current.preparations[index] = { kind: 'preparation', text: body.trim(), aside: aside ?? null }
+    const field = input('', prep, t('e.g. start the evening before'), (text) => {
+      current.preparations[index] = text.trim()
       dirty = true
     })
     const remove = tool('minus', t('Remove'), () => change({ ...current, preparations: current.preparations.filter((_, at) => at !== index) }))
@@ -124,85 +119,68 @@ export function renderWriter({ draft, fresh = false, onSave, onClose }) {
 
   /* ---- the steps ---- */
 
-  function stepItem(step, n, entry) {
-    const before = mergeable(current, step)
-    const line = element('div', 'divider', undefined, [
-      hollow(),
-      ...divider(n).children,
-      before ? tool('join', t('Merge step {n} with step {m}', { n, m: n - 1 }), () => mergeSheet(step, n)) : hollow(),
-    ])
-    const words = element('div', 'said', undefined, [
-      element('p', 'sentence', undefined, said(phrase(entry))),
+  function stepItem(step, entry) {
+    const { n } = entry
+    const drawn = task(entry, 1, null, [
+      mergeable(current, step) ? tool('join', t('Merge step {n} with step {m}', { n, m: n - 1 }), () => mergeSheet(step, n)) : null,
       tool('cut', t('Split step {n}', { n }), () => splitSheet(step, n)),
     ])
-    words.onclick = () => stepSheet(step, n)
-    const list = entry.ingredients.length ? uses(entry.ingredients, 1) : null
-    if (list) list.onclick = () => stepSheet(step, n)
+    drawn.onclick = () => stepSheet(step, n)
     const next = add(t('Step'), () => stepSheet(null, n + 1, step), 'add-step')
     next.setAttribute('aria-label', t('Add a step after step {n}', { n }))
-    return element('li', '', undefined, [line, words, list, next])
+    return element('li', '', undefined, [drawn, next])
   }
 
   function first() {
     return element('li', 'first', undefined, [
-      divider(1),
-      add(t('First step'), () => stepSheet(null, 1, null), 'add-step'),
-      element('p', 'lead', t('Say it as you would tell someone, and what goes in. Each next step carries on where the one before stops.')),
+      add(t('First step'), () => stepSheet(null, 1), 'add-step'),
+      element('p', 'lead', t('What it is called, what goes in, and what to do with it. Each next step carries on where the one before stops.')),
     ])
+  }
+
+  /** What a step is called and how long all of it takes, side by side. */
+  function headingFields({ title = '', time = '' } = {}) {
+    const name = input('heading', title, t('e.g. Mix the dough'))
+    const long = input('long', time ?? '', '20-30 min')
+    return { name, long, row: element('div', 'pair heading-pair', undefined, [labelled(t('Heading'), name), labelled(t('Time'), long)]) }
   }
 
   /* ---- a step, opened ---- */
 
   /**
-   * A step's sheet, or a new step's: its sentence, its short form, what goes in, and what
-   * it takes from before. Nothing is written until `Done`; a new step that is never done
-   * is never added.
+   * A step's sheet, or a new step's: its heading and time, what goes in, what to do, and
+   * what it takes from before. Nothing is written until `Done`; a new step that is never
+   * done is never added.
    */
   function stepSheet(step, n, after = null) {
     const isNew = step === null
-    const taken = isNew ? (after ? [after] : []) : step.children.filter((child) => child.kind === 'step')
-    const offered = [...new Set([...taken, ...sources(current, step)])]
+    const taken = isNew ? (after ? [after] : []) : takenBy(current, step)
     const chosen = new Set(taken)
-
-    const sentence = area('sentence', isNew ? '' : unbraced(step.sentence), isNew ? t('What is to be done? For example: slice the loaf') : step.verb)
-    const verb = input('', isNew ? '' : step.verb, t('Short'))
-    const aside = input('', isNew ? '' : (step.aside ?? ''), t('Note'))
-    // A short form nobody wrote follows the sentence, until somebody writes one.
-    let guessed = isNew || step.verb === ''
-    verb.addEventListener('input', () => (guessed = false))
+    const { name: title, long: time, row: headline } = headingFields(isNew ? {} : step)
+    const text = area('words', isNew ? '' : step.text, t('What is to be done?'))
 
     const rows = []
     const list = element('div', 'rows')
-    const chips = element('div', 'chips')
-    const recheck = () => {
-      if (guessed) verb.value = shortOf(sentence.value)
-      const present = new Set(named(sentence.value, rows.map((row) => ({ name: row.word() }))).map((one) => one.name))
-      chips.replaceChildren(...rows.filter((row) => row.word()).map((row) => nameChip(row.word(), present.has(row.word()), sentence, recheck)))
-    }
-    sentence.addEventListener('input', recheck)
-
     /** One ingredient's two fields, and a menu for what else can be done with it. */
     const makeRow = (node) => {
       const written = node ? rowOf(node) : { amount: '', name: '' }
       const amount = input('amount', written.amount, t('Amount'))
       const name = input('name', written.name, t('Ingredient'))
-      name.addEventListener('input', recheck)
       const row = {
         amount,
         name,
-        word: () => ingredientOf({ name: name.value }).name,
         write: () => {
           const fields = ingredientOf({ amount: amount.value, name: name.value })
           return node ? Object.assign(node, fields) : fields
         },
       }
       const more = tool('more', t('{name}: move or remove', { name: written.name || t('Ingredient') }), () => {
-        const elsewhere = isNew || !node ? [] : stepsIn(current).filter((one) => one !== step)
+        const elsewhere = isNew || !node ? [] : current.steps.filter((one) => one !== step)
         const menu = slide(
           element('h2', '', name.value || t('Ingredient')),
           element('div', 'menu', undefined, [
             ...elsewhere.map((other) =>
-              menuItem('down', t('Into step {n} · {verb}', { n: number(other), verb: other.verb }), () => {
+              menuItem('down', t('Into step {n} · {title}', { n: number(other), title: other.title }), () => {
                 menu.close()
                 apply()
                 change(moveIngredient(current, node, other))
@@ -212,7 +190,6 @@ export function renderWriter({ draft, fresh = false, onSave, onClose }) {
               menu.close()
               rows.splice(rows.indexOf(row), 1)
               row.element.remove()
-              recheck()
             }, 'danger'),
           ]),
         )
@@ -222,10 +199,12 @@ export function renderWriter({ draft, fresh = false, onSave, onClose }) {
       list.append(row.element)
       return row
     }
-    for (const node of isNew ? [] : ingredientsOf(step)) makeRow(node)
+    for (const node of isNew ? [] : step.ingredients) makeRow(node)
 
-    const from = element('div', 'chips', undefined, offered.map((one) => {
-      const chip = element('button', 'chip', undefined, [icon(chosen.has(one) ? 'check' : 'plus', 14), `${number(one)} · ${one.verb}`])
+    const { earlier, likely } = sources(current, step, after)
+    const from = element('div', 'chips')
+    const chipOf = (one) => {
+      const chip = element('button', 'chip', undefined, [icon(chosen.has(one) ? 'check' : 'plus', 14), `${number(one)} · ${one.title}`])
       chip.type = 'button'
       chip.setAttribute('aria-pressed', String(chosen.has(one)))
       chip.onclick = () => {
@@ -235,36 +214,25 @@ export function renderWriter({ draft, fresh = false, onSave, onClose }) {
         chip.firstChild.replaceWith(icon(chosen.has(one) ? 'check' : 'plus', 14))
       }
       return chip
-    }))
+    }
+    // What it most likely takes first; any other earlier step, which gives to two, on asking.
+    const others = earlier.length > likely.length ? button('plain others', t('Another step'), () => from.replaceChildren(...earlier.map(chipOf))) : null
+    from.append(...[...likely.map(chipOf), others].filter(Boolean))
 
     const apply = () => {
       const ingredients = rows.filter((row) => row.name.value.trim() || row.amount.value.trim()).map((row) => row.write())
-      const fields = { sentence: sentence.value, verb: verb.value.trim() || shortOf(sentence.value), aside: aside.value, ingredients, from: [...chosen] }
+      const fields = { title: title.value, time: time.value, text: text.value, ingredients, from: earlier.filter((one) => chosen.has(one)) }
       sheet.close()
       change(isNew ? insertAfter(current, after, fields).draft : setStep(current, step, fields))
     }
 
-    // From a card written before every preparation came first: kept where it is, and only
-    // to be taken away.
-    const legacy = isNew ? [] : step.children.filter((child) => child.kind === 'preparation')
     const sheet = slide(
       head(isNew ? t('New step') : t('Step {n}', { n }), t('Done'), apply, () => sheet.close()),
-      part(t('As the recipe says it'), [sentence, chips], t('The ingredients the sentence names are found on their own. Tap one to put it into the sentence.')),
-      part(t('Short'), [element('div', 'pair', undefined, [verb, aside])], t('Stands in the table and in the list while cooking. A time in it becomes a timer.')),
-      part(t('Ingredients'), [list, add(t('Ingredient'), () => makeRow(null).amount.focus())], t('A sort or preparation in brackets: flour (type 1150).')),
-      offered.length
-        ? part(t('From step'), [from], t('What goes into this one from earlier steps. Nothing ticked: it starts a strand of its own, which a later step brings together with the rest.'))
-        : null,
-      legacy.length
-        ? part(t('Before'), legacy.map((prep) => {
-            const line = element('div', 'row', undefined, [element('span', 'text', prep.aside ? `${prep.text} (${prep.aside})` : prep.text)])
-            line.append(tool('minus', t('Remove'), () => {
-              step.children = step.children.filter((child) => child !== prep)
-              line.remove()
-              dirty = true
-            }))
-            return line
-          }))
+      element('section', 'part', undefined, [headline, element('p', 'hint', t('What comes out of it, in a few words, and how long all of it takes. The time becomes a timer.'))]),
+      part(t('Ingredients'), [list, add(t('Ingredient'), () => makeRow(null).amount.focus())], t('What is added in this step. How warm it goes in stands in brackets: water (35 °C).')),
+      part(t('What to do'), [text], t('Without amounts: they are shown with the step, at whatever is being made.')),
+      earlier.length
+        ? part(t('Carries on from'), [from], t('Usually the step before. Nothing ticked: something of its own starts here, and a later step brings it together with the rest.'))
         : null,
       isNew ? null : button('plain danger', t('Delete step'), () => {
         sheet.close()
@@ -272,26 +240,7 @@ export function renderWriter({ draft, fresh = false, onSave, onClose }) {
       }),
     )
     sheet.classList.add('step-sheet')
-    recheck()
-    if (isNew) queueMicrotask(() => sentence.focus())
-  }
-
-  /** A name the step takes, ticked when its sentence says it; tapped, it is put in where the caret is. */
-  function nameChip(word, present, sentence, recheck) {
-    const chip = element('button', 'chip', undefined, [icon(present ? 'check' : 'plus', 14), word])
-    chip.type = 'button'
-    chip.setAttribute('aria-pressed', String(present))
-    chip.setAttribute('aria-label', t('Put {name} into the sentence', { name: word }))
-    chip.onclick = () => {
-      if (present) return
-      const at = sentence.selectionStart ?? sentence.value.length
-      const before = sentence.value.slice(0, at)
-      const space = before && !/\s$/.test(before) ? ' ' : ''
-      sentence.value = `${before}${space}${word}${sentence.value.slice(at)}`
-      sentence.dispatchEvent(new Event('input'))
-      sentence.focus()
-    }
-    return chip
+    if (isNew) queueMicrotask(() => title.focus())
   }
 
   /* ---- merging and splitting ---- */
@@ -299,34 +248,30 @@ export function renderWriter({ draft, fresh = false, onSave, onClose }) {
   function mergeSheet(step, n) {
     const before = mergeable(current, step)
     const words = joined(before, step)
-    const sentence = area('sentence', words.sentence)
-    const verb = input('', words.verb, t('Short'))
-    const aside = input('', words.aside, t('Note'))
-    const after = parentOf(current, step)
+    const { name: title, long: time, row: headline } = headingFields(words)
+    const text = area('words', words.text)
     const apply = () => {
       sheet.close()
-      change(merge(current, step, { sentence: sentence.value, verb: verb.value, aside: aside.value }))
+      change(merge(current, step, { title: title.value, time: time.value, text: text.value }))
     }
+    const ingredients = [...before.ingredients, ...step.ingredients]
     const sheet = slide(
       head(t('Steps {a} + {b}', { a: n - 1, b: n }), t('Merge'), apply, () => sheet.close()),
-      part(t('As the recipe says it'), [sentence], t('Both sentences stand one after the other. Read it over, whether they sound right together.')),
-      part(t('Short'), [element('div', 'pair', undefined, [verb, aside])]),
-      part(t('Ingredients'), [uses([...ingredientsOf(before), ...ingredientsOf(step)], 1)], t('The ingredients of both steps. The same one in both is added up.')),
-      after ? part(t('After'), [element('p', 'quiet', t('{n} · {verb} carries on from the merged step.', { n: number(after), verb: after.verb }))]) : null,
+      element('section', 'part', undefined, [headline]),
+      ingredients.length ? part(t('Ingredients'), [uses(ingredients, 1)], t('The ingredients of both steps. The same one in both is added up.')) : null,
+      part(t('What to do'), [text], t('Both texts stand one after the other. Read it over, whether they go together.')),
     )
     sheet.classList.add('step-sheet')
   }
 
   function splitSheet(step, n) {
     const moving = new Set()
-    const sentence = area('sentence', unbraced(step.sentence), step.verb)
-    const next = area('sentence', '', t('What is to be done next?'))
-    const verb = input('', '', t('Short'))
-    let guessed = true
-    verb.addEventListener('input', () => (guessed = false))
-    next.addEventListener('input', () => guessed && (verb.value = shortOf(next.value)))
+    const kept = headingFields(step)
+    const text = area('words', step.text, t('What is to be done?'))
+    const made = headingFields()
+    const next = area('words', '', t('What is to be done next?'))
     const moved = element('div', 'moved')
-    const ticks = ingredientsOf(step).map((node) => {
+    const ticks = step.ingredients.map((node) => {
       const tick = element('button', 'tick', undefined, [icon('check', 14)])
       tick.type = 'button'
       tick.setAttribute('aria-pressed', 'false')
@@ -341,19 +286,21 @@ export function renderWriter({ draft, fresh = false, onSave, onClose }) {
       return element('div', 'row ticked', undefined, [tick, element('span', 'amount', amount), element('span', 'name', name)])
     })
     const apply = () => {
-      if (!next.value.trim()) return next.focus()
+      if (!made.name.value.trim()) return made.name.focus()
       sheet.close()
-      const kept = { sentence: sentence.value, verb: step.verb, aside: step.aside ?? '' }
-      change(split(current, step, { keep: kept, next: { sentence: next.value, verb: verb.value.trim() || shortOf(next.value) }, moving: [...moving] }).draft)
+      change(split(current, step, {
+        keep: { title: kept.name.value, time: kept.long.value, text: text.value },
+        next: { title: made.name.value, time: made.long.value, text: next.value },
+        moving: [...moving],
+      }).draft)
     }
     const sheet = slide(
       head(t('Split step {n}', { n }), t('Split'), apply, () => sheet.close()),
-      part(t('Step {n}', { n }), [sentence, ...ticks], ticks.length ? t('Ticked ingredients move into the new step.') : null),
-      divider(t('new: {n}', { n: n + 1 })),
-      part(t('New step after it'), [next, verb, moved], t('It carries on from what step {n} makes. What came after step {n} comes after it.', { n })),
+      part(t('Step {n}', { n }), [kept.row, ...ticks, text], ticks.length ? t('Ticked ingredients move into the new step.') : null),
+      part(t('New step after it'), [made.row, moved, next], t('It carries on from what step {n} makes. What came after step {n} comes after it.', { n })),
     )
     sheet.classList.add('step-sheet')
-    queueMicrotask(() => next.focus())
+    queueMicrotask(() => made.name.focus())
   }
 
   /* ---- deleting, and taking it back ---- */
@@ -380,10 +327,8 @@ export function renderWriter({ draft, fresh = false, onSave, onClose }) {
   function report() {
     if (faults.length === 0) return null
     return element('div', 'notice warning faults', undefined, faults.map((fault) => {
-      const node = fault.node ?? fault.nodes?.[0] ?? null
-      const step = node?.kind === 'step' ? node : node ? parentOf(current, node) : null
-      if (!step) return element('p', '', fault.message)
-      return button('plain', fault.message, () => stepSheet(step, number(step)))
+      if (!fault.node) return element('p', '', fault.message)
+      return button('plain', fault.message, () => stepSheet(fault.node, number(fault.node)))
     }))
   }
 
@@ -392,6 +337,7 @@ export function renderWriter({ draft, fresh = false, onSave, onClose }) {
    * what would not survive is refused, and nothing is sent.
    */
   async function commit() {
+    current.preparations = current.preparations.filter(Boolean)
     faults = validate(current)
     if (faults.length) return paint()
     if (!dirty && !fresh) return onClose()
@@ -470,7 +416,7 @@ function add(text, run, className = '') {
   return node
 }
 
-/** A small round button on a step's line or beside its words. */
+/** A small round button at the end of a step's heading, or beside a field. */
 function tool(name, label, run) {
   const node = element('button', 'tool', undefined, [icon(name, 17)])
   node.type = 'button'
@@ -479,12 +425,5 @@ function tool(name, label, run) {
     event.stopPropagation()
     run()
   }
-  return node
-}
-
-/** The room a tool takes where there is none, so a step's number stays in the middle. */
-function hollow() {
-  const node = element('span', 'tool hollow')
-  node.setAttribute('aria-hidden', 'true')
   return node
 }

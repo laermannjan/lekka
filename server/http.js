@@ -2,7 +2,8 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
 import { extname, join, normalize } from 'node:path'
 
-import { formatJson, parseCard, ParseError } from '../app/card.js'
+import { parseCard, ParseError } from '../app/card.js'
+import { formatJson } from '../app/json.js'
 import { clear, cookie, COOKIE, encrypted, forged, guarded, keep, may, mayCreate } from './access.js'
 import { limiter, source } from './limit.js'
 

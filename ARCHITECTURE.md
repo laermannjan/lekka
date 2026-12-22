@@ -7,7 +7,7 @@ Enough to rebuild it. What the other documents cover:
 | `FORMAT.md` | the card file |
 | `LAYOUT.md` | how a card becomes a table |
 | `STYLE.md` | colours, type, placement |
-| `GUIDE.md` | writing a recipe, for a person or a model |
+| `GUIDE.md` | what a recipe is made of and how to write one, for a person or a model |
 | `recipe.schema.json` | a recipe as JSON, which is how one arrives from outside |
 
 All five stay exactly as they are.
@@ -172,15 +172,37 @@ the database included.
 ## The pipeline
 
 ```
-.lekka text  ──parse──▶  tree  ──layout──▶  grid  ──render──▶  DOM
-                          │                   │
-                          └── the card         └── rows, cells, columns
+.lekka text ──parse──▶ steps ──────────────────────────────▶ page, cook mode, editor
+     ▲                   │
+     │                   └──treeOf──▶ tree ──layOut──▶ grid ──render──▶ table
+JSON ┘ formatJson
 ```
 
-Four steps, each a pure function except the last. The essential piece is that
-**layout also returns, for every row and every cell, where it came from in the
-tree**. Without that back-reference the card can be drawn but not edited: the
-editor changes a cell on screen and has to write it into the right node.
+A card is a **list of steps** in the order they are done, in the file as on the screen
+(`app/card.js`). Each step says what it takes from before only where that is not simply
+the step before it; `flowOf` works out the whole flow, and is the one place that knows
+that the last step takes whatever is left. The table is drawn from the same list turned
+into a tree (`app/grid.js`). The page, the gathered ingredients, the shopping list and
+the timers read the list directly.
+
+`app/line.js` is what a line is made of. `app/nested.js` reads the notation cards were
+written in before their steps had headings, and only reads it: a card opened from it is
+the card any other is, and is saved in today's.
+
+**A recipe from outside comes as JSON** (`app/json.js`), written by a person or a model
+after `GUIDE.md`. It is taken for what it means, not for how it is spelt, because a model
+gets most of it right and never all of it: a time left in its heading, an amount and its
+unit in one string or two, an amount written into a step's text, a step called by half
+its name in `from`, a strand nobody takes up again, a first step that only heats the
+oven. Each is put where it belongs, and only what leaves nothing to cook is refused. Out
+of it comes .lekka text, which is then held to the format like any other.
+
+**What is guessed from words is in `app/words.js`, and only there**: which part of a text
+is a time or a heat, where it speaks of an ingredient, whether a state only says how warm
+something is. Nobody marks anything in a text, so these are guesses, and each is used only
+where a wrong one costs little. An amount that is not recognised as the ingredient's own
+stays in the text; an ingredient the text does not seem to speak of is said in front of
+it, so no amount is ever lost.
 
 ## Screens
 
@@ -188,35 +210,37 @@ editor changes a cell on screen and has to write it into the right node.
 recipe's text and when it was added - one request for the list, the search and the
 worker's copy for a kitchen without a signal. What it holds depends on the instance:
 every recipe on the server under `NONE` and `LOGIN`, the ones a grant names you on
-under `GRANT`. Each by name, with how long it takes and how much it makes. Search and
-`+` float at the bottom, where a thumb is.
+under `GRANT`. Each by name, with how much it makes. Search and `+` float at the bottom, where a thumb is.
 
 **Search at `/search`.** Over the library already read, so it answers as you type and
 works offline. Each recipe answers once, with the best reason it answers - its name,
-another name it goes by, an ingredient, a step - and says the reason when it is not the
+another name it goes by, an ingredient, a step's heading, its text - and says the reason when it is not the
 name. Letters are compared without case or accents (`app/search.js`).
 
-**A recipe at `/r/…`.** What it is, how long it takes, how many steps, where it came
-from, and its own notes. Then how much it makes, a stepper when it is counted, and
-everything that goes in, gathered from the steps once - the uses of one thing, one name
-and aside, added up (`gather` in `app/recipe.js`) - its amounts ending under the middle
-of the count. Then the steps, each read out as one sentence (`phrase`): the step's own
-where it has one, each `{name}` drawn a little heavier, and otherwise one made of its
-words, its time and its aside. What a step takes is listed right under its sentence, on
-a band lit along its top that fades into the page, how much ending a third of the way
-along the line. How much is set where it is shown: the stepper adds or takes a whole one,
-and every amount in the gathered list is a field that looks like one, typing in which
-scales the whole recipe by it. The rest follows in place, so a field keeps the keyboard.
-Spoons, cups, litres and counts read in fractions, `1½ EL`; weights as a scale shows
-them (`showAmount` in `app/amount.js`). `Start cooking` and the shopping list float at
-the bottom; the table view, Edit, Share and Delete are behind `…`. On a wide screen it
-is the same single column, and the bands fade out at their ends instead of meeting the
-edge of the screen.
+**A recipe at `/r/…`.** What it is, how many steps, where it came from, and its own notes.
+Then how much it makes, a stepper when it is counted, and everything that goes in,
+gathered from the steps once - the uses of one thing, one name however warm it goes in,
+added up (`gather` in `app/recipe.js`) - its amounts ending under the middle of the count.
+
+Then the steps (`task` in `app/ui.js`): the number in the margin, and right of it, on one
+left edge, the heading with how long the step takes in dimmed brackets behind it, what
+goes in, and the text. Two ingredients or more are a small list, how much against what,
+so nobody scrolls back for an amount. **One alone is no list**: it is said in the text,
+`Mit 300 g kochendem Wasser übergießen` (`readStep` in `app/recipe.js`). There is no time
+for the whole recipe: steps overlap, and a sum of them would be wrong for most.
+
+How much is set where it is shown: the stepper adds or takes a whole one, and every amount
+in the gathered list is a field that looks like one, typing in which scales the whole
+recipe by it. The rest follows in place, the amounts in the texts too, so a field keeps the
+keyboard. Spoons, cups, litres and counts read in fractions, `1½ EL`; weights as a scale
+shows them (`showAmount` in `app/amount.js`). `Start cooking` and the shopping list float at
+the bottom; the table view, Edit, Share and Delete are behind `…`. On a wide screen it is
+the same single column.
 
 The look keeps one meaning per highlight: words in a serif, the phone's own, and every
-amount and time in sans; a step's number in the serif's italic, set into the wavy rule
-that starts it; saffron for time and ember for heat, wherever they stand. Durations are
-as short as they go and still never read as a time of day: `15h15`, `45 min`, `2h`.
+amount and time in sans; a step's number in the serif's italic, in the margin; saffron for
+time and ember for heat, wherever they stand in a text. A step's own time is grey: it
+belongs to the heading and should not outshine it.
 
 What lekka says is German or English, as the phone is set (`app/i18n.js`); a recipe is
 in its own words whatever that is. The English is the key, so a line nobody translated
@@ -235,10 +259,10 @@ Reminders, Notes or a message. What is at home is kept on the device, by recipe
 (`app/shop.js`).
 
 **Cooking at `/cook/…`.** The recipe's own list, walked through: the step done last
-fades out above, the one to do now stands large with what it takes on a band under it,
-and the next three wait below. On a wide screen every step stands down the side, with
-its timer, a click from it. A step with a time has a button that starts its timer, which then
-counts down in large saffron digits. Timers running on other steps stand at the top and
+fades out above, the one to do now stands large, just as the recipe reads it, and the
+next three wait below, by heading and time. On a wide screen every step stands down the side, with
+its timer, a click from it. A step with a time has a button that starts its timer, which
+then counts down in large saffron digits. Timers running on other steps stand at the top and
 lead back to their step; one that has run out turns solid. `Next`, naming the step it
 leads to, carries it on, and `Done cooking` ends it. All ingredients and ending early
 are behind `…`. The screen stays on while it is up, and it is dark whatever the phone is set to.
@@ -257,7 +281,7 @@ what stands in for that while cooking.
 Nothing is sent until the first save: a recipe nobody finished writing never
 reaches the server at all.
 
-**The table.** The name, then the table, and the specification under it. Since the
+**The table.** The name, then the table. Since the
 native look this is the `Table` view of a recipe, still drawn as the datasheet.
 
 Controls are sorted by what each one touches, which is the rule that says where
@@ -285,10 +309,9 @@ It once held sums as well, worked out by an `app/facts.js`: how long the recipe
 takes end to end, what the dough weighs, how many rows and steps it has. They
 were correct and nobody wanted them - a cook reads the table, and a count of the
 rows in it is a fact about the drawing rather than about the food - so they went,
-and the module with them. What survived is one regular expression, in `render.js`
-where its only reader is: a duration inside a verb, which is the one thing in a
-verb a cook looks for while the pan is already hot, and it is tagged so the eye
-can find it in the words.
+and the module with them. What survived is how long each step takes, tagged behind its
+heading so the eye can find it: the one thing a cook looks for while the pan is already
+hot.
 
 There is one view, because there is one card. `STYLE.md` already says what to do
 about a table wider than the screen, and that rule is the interface: **a card
@@ -328,41 +351,34 @@ Only with a key in the path, and one way in.
 it is read, with every part of it in reach. `Edit` opens it, and `New recipe` opens the
 same page with nothing in it yet and the caret in the name. Its name, how much it makes,
 a note, where it came from and what comes before the first step are fields at the top.
-Its steps follow, each drawn as it reads, and a tap on a step's words or what goes in
-opens that step in a sheet.
+Its steps follow, each drawn as it reads, and a tap on a step opens it in a sheet.
 
-**A step's line carries what joins it to the step above, and a cut beside its words
-splits it.** Joining is offered only where the step above goes straight into this one;
-two steps from different strands cannot be one. `+ Step` under a step puts a new one
-after it, which takes what that step made and hands it on to whatever took it before:
-the chain is spliced where it was cut. Deleting a step takes its own ingredients with
-it, and what went into it goes into the step after it, so nothing else comes apart; a
-bar at the bottom takes it back for a few seconds instead of a question before.
+**Beside a step's heading stand what joins it to the step above and what cuts it in two.**
+Joining is offered only where the step above goes straight into this one; two steps from
+different strands cannot be one. `+ Step` under a step puts a new one after it, which takes
+what that step made and hands it on to whatever took it before: the chain is spliced where
+it was cut. Deleting a step takes its own ingredients with it, and what went into it goes
+into whatever took it, so nothing else comes apart; a bar at the bottom takes it back for a
+few seconds instead of a question before.
 
-**A step's sheet** holds its sentence, typed as plain words. The ingredients it names
-are found by name, whole words in any case, and braced when it is stored, so nobody
-types a brace; a tap on an ingredient it does not name yet puts it in at the caret. Its
-short form, what the table labels the step with and the timer is read from, follows the
-sentence until somebody writes one - the verb last in German, first in English, then any
-heat and time in it. Its ingredients are an amount and a name each, a sort in brackets
-after the name, and one can be moved into another step from its menu. `From step` says
-which earlier steps go into it: ticking none starts a strand of its own beside the rest,
-ticking two is where two strands meet.
+**A step's sheet** has a field for each thing a step is: its heading and its time side by
+side, its ingredients, an amount and a name each with the state in brackets after the name,
+and its text. An ingredient can be moved into another step from its menu. An amount typed
+into the text that is one of the step's own is taken out of it when the step is done, since
+it is shown anyway and would not scale. `Carries on from` says which earlier steps go into
+it: ticking none starts something of its own, ticking two is where two strands meet.
 
-**Merging** shows the two sentences one after the other, joined by the word for "then"
-of the language the screens speak, to be read over before it lands; the ingredients of
-both become one list, and the same one in both, in one unit, one line of their sum.
-**Splitting** ticks what moves into the new step after it, and asks for both sentences.
+**Merging** keeps the second heading, which names what comes out of both, and shows both
+texts one after the other, to be read over before it lands; the ingredients of both become
+one list, and the same one in both, in one unit, one line of their sum. **Splitting** ticks
+what moves into the new step after it, and asks for that one's heading and text.
 
 **What comes before the first step belongs to the recipe**: when to start, the oven, the
-tin. It is drawn before step 1, unnumbered, under a rule that says *before* where a
-number would stand. A preparation under one step, from a card written before that, is
-still read and shown in its step's sheet, there to be taken away and not added to.
+tin. It stands before step 1, under *Before*, without a number.
 
-The model is `app/edit.js`: the card being written as the forest it is - one tree when
-finished, a few strands while it is not - and pure functions over it that the writer
-only ever calls. `stepsIn` lists the steps in the order they are done, across every
-strand, which is what the writer draws and numbers.
+The model is `app/edit.js`: the card being written, and pure functions over its list of
+steps that the writer only ever calls. The draft is a copy whose steps point at each other
+as the card's do, so a step moved or renamed is still the one another step takes.
 
 **Nothing is written until a sheet is done**, and nothing is sent until `Save`. Saving
 writes the card as text and reads it back first; what would not survive is refused and
@@ -452,10 +468,13 @@ work.
   encoder was written, and `test/qr.test.js` keeps four of those matrices by
   hash. If a change moves a single module, the hashes say so; if the hashes are
   ever updated, they must be re-read by a scanner first.
-- **The editing rules as pure functions.** `edit.js` holds every rule about what
-  may be joined to what and what is wrong with a draft, and holds no DOM, so it
-  is tested as arithmetic: the candidates are the roots, taking one hides it,
-  editing a step sees its own inputs and never the strand it sits in.
+- **The editing rules as pure functions.** `edit.js` holds every rule about what may be
+  joined to what and what is wrong with a draft, and holds no DOM, so it is tested as
+  arithmetic: a step added, deleted, merged and split, and what flows where after it.
+- **The import against what models write.** `test/json.test.js` holds the careless inputs
+  one by one, and checks that the example in `GUIDE.md` is the card it means and uses
+  exactly what `recipe.schema.json` has. Whether a given model follows the guide is not
+  something a unit test can say.
 
 - **A picture, from `node tools/shot.mjs`.** It serves the app, draws the card
   table into one page, and screenshots it with
@@ -555,6 +574,8 @@ of these is our own bug to find.
 |---|---|
 | A second data format | Cards are `.lekka` files. Storing JSON as well means two formats, two parsers, two ways to be wrong. |
 | A JSON Schema plus a hand-written validator | With text as the format, validation *is* parsing. |
+| A time for the whole recipe | Steps overlap and waits run side by side, so a sum of them is wrong for most recipes. Each step says its own. |
+| Marks in a text | Braces around the ingredients a sentence names. A person did not want to type them and a model got them wrong; the names are found instead, and nothing breaks where one is not. |
 | Ingredients as objects with extra fields | A text line cannot carry them, so they could never be edited as text. One representation. |
 | Backup bundles of all cards including keys | Export one card as its file. The overview is a list of links; if it is lost, the links are lost, and that is what a backup of the data directory is for. |
 | A change counter with per-field diffing | A dirty flag is enough to decide whether "save" does anything. |
@@ -567,10 +588,9 @@ of these is our own bug to find.
 
 ## What is worth adding, in this order
 
-1. **Duration per step** as a real field, so a schedule can be computed
-   backwards from when you want to eat. For sourdough this is the point where a
-   card beats paper.
-2. **A shopping view.** A pure function over the tree; it sums equal ingredients
-   and shows how the amount splits up.
-3. **Non-scaling amounts**, for a line like `Hefe: 1 Würfel` that should not
-   double when the recipe does.
+1. **A schedule**, backwards from when you want to eat. Every step has its time now, as a
+   field of its own; for sourdough this is the point where a card beats paper.
+2. **Non-scaling amounts**, for a line like `Hefe: 1 Würfel` that should not double when
+   the recipe does.
+3. **A part of an earlier amount**, `100 g davon beiseitestellen`. It stands in the text
+   and does not scale; the guide asks for two ingredients instead.

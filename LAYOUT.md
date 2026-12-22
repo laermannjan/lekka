@@ -15,16 +15,28 @@ An ingredient used twice has two rows. A tool has no row, because nothing flows
 from it. A step that merges nothing is still a cell; it spans whatever came out
 of the step before.
 
-A **row** holds amount, unit, name and qualifier, in four fields. A **cell**
-holds a verb and a note. Both come from one line of the card, split by the rules
-in `FORMAT.md`; the grid holds them apart because the columns need them apart.
+A **row** holds amount, unit, name and state, in four fields. A **cell** holds a
+step's heading and its time. What to do in it, its text, is not in the table: the
+table says what flows into what and when, and the text is read with the step.
 
 Amounts in the grid are the ones written in the card. Scaling multiplies them on
 the way to the screen, never in the grid.
 
+## From steps to a tree
+
+A card lists its steps in the order they are done, and each says what it takes or
+carries on from the one before it (`FORMAT.md`). Turned round that is a tree: the last
+step is its root, and a step's children are what flows into it - the results of earlier
+steps first, in their order, then the ingredients it adds.
+
+A result that goes into two steps has only one place in a tree. It stands under the
+first step that takes it, and under the second it is a row of its own, by name, grey:
+something already made, taken again.
+
 ## Rows
 
-Walk the tree depth-first, children in order. Every ingredient appends one row.
+Walk the tree depth-first, children in order. Every ingredient appends one row, and so
+does a result taken a second time.
 
 This gives the property everything else rests on: **the leaves of a subtree are
 always a contiguous block of rows.** No sorting, no collision handling.
@@ -34,7 +46,7 @@ A step spans from the first to the last row of its own subtree.
 ## The ingredient column
 
 Column 0 is not one column but three: amount, unit, then name with its
-qualifier. Each is as wide as the widest thing in it and no wider. A track is
+state. Each is as wide as the widest thing in it and no wider. A track is
 one width for the whole table, so the names still line up down the card.
 
 The amount and unit fields exist even when empty, otherwise the name slides left
@@ -60,7 +72,7 @@ front of the merge - the whole subtree moves at once. Since each strand owns its
 own rows, moving cannot collide with anything.
 
 A column therefore says *when* something is done, not the earliest it could be
-done. You grease the tin before filling it, not at the start.
+done. You melt the butter before it is needed, not at the start.
 
 ## Free areas
 
@@ -99,22 +111,14 @@ its top rule. Without preparations it is the first row and the box does.
 
 Above the ingredient rows, in this order:
 
-1. the **preparations**, each a tag over the column of the step it comes before,
-   packed into as few rows as will hold them: two on the same step need two
-   rows, two on different steps share one.
+1. the **preparations**, one to a line, over the ingredient block.
 2. a **header row**: a label over the ingredient column, then the columns
    numbered from `01`.
 
-**Every preparation is over the column it comes before**, and above the line that
-names that column, because that is when it happens. A preparation belonging to
-the recipe is the same thing said about the first step there is, so it stands
-over the ingredient block - which is what comes before every column there is.
-
-The column is worked out when the table is drawn and never stored. That answers
-the objection this arrangement was once dropped for: a column is
-`max(column(input)) + 1` and moves whenever a step is inserted upstream, so a
-preparation *bound* to a column would silently move to a different moment - but
-one bound to its step moves with the step, which is where it belongs.
+A preparation belongs to the recipe and comes before every step there is. The
+ingredient block is what comes before every column there is, so that is what it stands
+over. What happens later and goes into no food is said in the text of the step it
+happens during, and so is not in the table.
 
 **Done is a whole ingredient block wide while any row is still waiting**, and the
 width of the step itself once none is.
@@ -141,8 +145,7 @@ over them, and it does not reach into the blank - the blank is not the row's, it
 is the space the row is standing in while it waits.
 
 A preparation is deliberately not a step. A step needs a column and a height, and
-something that consumes no ingredient has neither; making one would also make
-`-` mean *flows into* everywhere except there. Keeping it apart costs a line of
+something that consumes no ingredient has neither. Keeping it apart costs a line of
 vertical space, which is free, rather than a column, which is the scarce thing on
 this table.
 
@@ -161,27 +164,31 @@ sideways as one.
 ```
 # Pfannkuchen (12 Stück)
 
-- braten (2 min je Seite)
-  - verrühren
-    - Mehl: 250 g
-    - Milch: ½ l
-    - Eier: 2
-  - schmelzen
-    - Butter: 30 g
+## Teig anrühren
+- Mehl: 250 g
+- Milch: 500 ml
+- Eier: 2
+
+## Butter schmelzen
+<
+- Butter: 30 g
+
+## Pfannkuchen braten (2 min je Seite)
 ```
 
 ```
-          │ column 1    │ column 2
-──────────┼─────────────┼──────────
-Mehl      │             │
-Milch     │ verrühren   │
-Eier      │             │ braten
-Butter    │ schmelzen   │
+          │ column 1         │ column 2
+──────────┼──────────────────┼────────────────────
+Mehl      │                  │
+Milch     │ Teig anrühren    │ Pfannkuchen braten
+Eier      │                  │ 2 min je Seite
+Butter    │ Butter schmelzen │
 ```
 
-`verrühren` spans rows 0 to 2, `schmelzen` row 3, and `braten` all four. Both
-strands sit in column 1: `schmelzen` has one input, so its earliest column is 1
-and right alignment leaves it there, directly in front of the merge.
+`Teig anrühren` spans rows 0 to 2, `Butter schmelzen` row 3, and `Pfannkuchen braten`
+all four, since the last step takes everything nobody has taken yet. Both strands sit in
+column 1: `Butter schmelzen` has one input, so its earliest column is 1 and right
+alignment leaves it there, directly in front of the merge.
 
 ## Invariants
 

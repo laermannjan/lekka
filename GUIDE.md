@@ -1,269 +1,210 @@
 # Writing a lekka recipe
 
 How to turn any recipe - a web page, a photo of a book, a PDF, a few lines of text, an
-idea - into a lekka recipe. Written for whoever does it, a person or a model. The
-result is one JSON object, valid against `recipe.schema.json`.
+idea - into a lekka recipe. Written for whoever does it, a person or a model. The result
+is one JSON object, valid against `recipe.schema.json`.
 
-## What a lekka recipe is
+## What it is made of
 
-A recipe is a flow: ingredients go into a step, its result goes into the next step,
-and the last step finishes the dish. lekka draws that flow as a table, rows for the
-ingredients and columns for time, and also reads it out as a list of steps. Both come
-from the same structure, so the structure has to be right.
+- An **ingredient** is something you can take in your hand without having done any work
+  on it. It has a **name**, an **amount**, and now and then a **state** it goes in as:
+  water at 35 °C.
+- A **step** is one logical group of instructions on a set of things: ingredients added
+  now, what earlier steps made, or both. It has a **heading** that names what comes out of
+  it, a **time** if it takes one worth knowing, its **ingredients**, and a **text** that
+  says what to do.
+- A **preparation** is what must be known or done before the first step, and of which
+  nothing ends up in the food: when to start, a tin to grease, an oven to heat.
+- A **recipe** is a title, what it makes, its preparations, and its steps in the order
+  they are done. Everything ends up in the last step.
 
-In the list, each step is read out as its sentence: the instruction as a cook would
-write it, with every ingredient the step takes named in braces. lekka sets those names
-apart, and lists each one right under the sentence with its amount, scaled to however
-much is being made:
+## What lekka works out
 
-> `pour in {lukewarm water} and knead for 10 min, until smooth`
->
-> reads: Pour in **lukewarm water** and knead for `10 min`, until smooth, with
-> `350 ml lukewarm water` right under it
+Write each fact once, in its one place. lekka does the rest, so never write any of it:
 
-Whoever cooks never has to look up how much: it is right under the step. Above the
-steps, lekka gathers every ingredient from them into one list, with its aside, and
-adds up what goes in more than once; the shopping list is that same list. Nobody
-writes it: you write each ingredient once, as a child of the step it goes into.
+- the ingredient list and the shopping list: every ingredient of every step, added up by
+  name
+- the amounts within the steps, scaled to however much is being made: an ingredient's
+  amount stands in its `amount` and nowhere else
+- the timers, from each step's time
+- the table of what flows into what, from the order of the steps
 
-There are three kinds of entry:
+## What goes where, and why
 
-- An **ingredient** is one use of something that goes into the food. 300 g of flour in
-  a preferment and 60 g more in the dough are two ingredients.
-- A **step** is something done to what flows into it: its `children`. A step's
-  children are ingredients, earlier steps, or both.
-- A **preparation** is something to know or to do before the first step, that nothing
-  flows from: when to start, a tin to grease, an oven to heat for a bake that begins
-  at once. It has no children, is no step's input, and belongs to the recipe as a
-  whole, never to one step.
+Ask these questions of every word in the source, from the top. The first yes decides.
 
-The last step is the `root`. Everything flows into it, so the JSON nests from the end
-of the recipe back to its beginning: the root's children are what the last step
-takes, their children what those took, and so on down to the ingredients.
+| Ask | Then it is | Examples |
+|---|---|---|
+| Would I buy something else without it? | the ingredient's `name` | wheat flour type 550, black pepper, coarse rye meal, brown sugar |
+| Does it make work? | a step, or part of a step's `text` | chop the nuts, dice the onions, melt the butter, separate the eggs |
+| Is it simply so the moment it goes in? | the ingredient's `state` | 35 °C, boiling, cold, at room temperature |
+| Is it how, how hot, or until when? | the step's `text` | over medium heat, until golden, at 220 °C, covered |
+| Is it how long all of the step takes? | the step's `time` | 12-16 h, 20 min, 2 min per side |
+| Must it happen before the first step, for none of the food? | a preparation | start the evening before, grease a tin |
+| Is there nothing to do about it? | a note | keeps 5 days, goes well with soup |
 
-Any entry can have an `aside`: what you must know but do not do. On a step it is how,
-or until when: `covered`, `until doubled`. On an ingredient it is what you need before
-cooking, to choose, buy or prepare it: `Type 550`, `chopped`. An ingredient's aside is
-shown in the list above the steps, never in them.
+So "2 onions, finely diced" is the ingredient `onions`, amount `2`, and "Dice the onions
+finely" in the text of a step. "100 g chopped walnuts" is `walnuts`, `100 g`, and "Chop the
+walnuts" - unless the source means the ones that are sold chopped.
 
-A step is written twice, for two readers. Its `step` is the short form, `knead 10
-min`: the table's label, and where the timer comes from. Its `sentence` is what the
-cook reads.
+## When a new step begins
 
-## How to get there
+Only for one of two reasons:
 
-1. **List every ingredient as a use.** Each mention in the source is one ingredient,
-   even when the same thing appears several times.
-2. **Find where things meet.** Ingredients that go into one bowl together are children
-   of the same step, next to each other. This decides the order, not the order of the
-   source.
-3. **Pull out what comes before everything.** What has to be known or done before the
-   first step, and goes into no food, is a preparation: when to start, readying a tin,
-   heating the oven or grill when the cooking begins at once. What goes into the food
-   is a step, even when it is done the day before: soaking the beans overnight is a
-   step that takes the beans, and the preparation says to start the day before. What
-   goes into no food and happens later, like heating the oven while the dough rises, is
-   said in the sentence of the step it happens during.
-4. **Make each instruction one step with one verb.** Its short form takes the verb
-   and parameters, its aside the condition; its sentence keeps the instruction as
-   the source says it, with the step's ingredients put in braces.
-5. **Nest.** Start from the last step, give it what it takes as children, and repeat
-   until only ingredients are left.
-6. **Give side strands their own steps.** A preferment, a soaker, a sauce made on the
-   side, a roux: each is its own step, a child of the step it joins.
-7. **Read it back** from the innermost steps outward. If that sounds like the recipe,
-   the structure is right.
+1. **Something new goes in after a state has been reached.** Fry the onions until glassy;
+   then the rice goes in. That is two steps.
+2. **Waiting begins or ends.** Knead; let it rise for 1 h; shape. That is three steps.
 
-## Steps
+Otherwise it is the same step, however many verbs it takes: "Mix flour and salt, add the
+water and knead until smooth" is one step with three ingredients. Because of the second
+reason a step never has more than one time.
 
-- **One step, one verb.** Two verbs are two steps, unless they are one movement on one
-  thing.
-- **Split** where something waits or changes between two actions: knead, then rise,
-  then shape. **Merge** where a step would merge nothing and change nothing: adding
-  salt and then stirring is one step that takes the salt.
-- **An ingredient joins at the step where it is added**, not where it was first
-  mentioned. Water poured in for kneading is a child of the kneading step.
-- **The verb first**, in the form the language uses for a recipe heading: `bake`,
-  `fold`; in German the infinitive, `backen`, `falten`. Lower case.
-- **Parameters right after the verb**, temperature before time: `bake 200 °C fan 60
-  min`. Write times as a number and `s`, `min` or `h`, so they can become timers.
-- **Three to five words**, not counting numbers. Anything longer belongs in the aside.
-- **Use the trade's word** where it has one, and the same word for the same thing in
-  every recipe: `proof`, `rest`, `cool`; in German bread baking `Stockgare` for the
-  rise in the bowl and `Stückgare` for the rise in the tin.
-- **The aside holds what you must know but do not do:** a condition (`no preheating,
-  lowest rack`), the state to reach (`until doubled`), something to do during a long
-  step (`slash lengthwise after 10 min`). The table shows it beside the step.
+An ingredient belongs to the step in which it goes in, not to where the source first
+mentions it. Used in two steps, it is an ingredient of both, each with its own amount: 300 g
+flour in the starter and 60 g in the dough. The same when only part of it goes in now and
+the rest later.
 
-### The sentence
+## How the steps hang together
 
-- **Write it as the cook would read it**, in the recipe's language and its word
-  order: `mix {flour}, {salt} and {dry yeast}`; in German the verb last, `{Mehl},
-  {Salz} und {Hefe} mischen`.
-- **Name every ingredient the step takes in braces, once**, exactly as its name is
-  written: `{lukewarm water}`, not `{water}`. The braces point at the ingredient's line
-  under the sentence, which says how much. Never mention one of them without braces,
-  and never write an amount: the line brings it, scaled.
-- **Name what earlier steps made in plain words:** `the dough`, `den Sauerteig`, or
-  nothing at all where it is obvious. Only the step's own ingredients take braces.
-- **Say the step's time, heat and aside** where they belong in the sentence: `bake at
-  220 °C for 40 min`, `cover and leave to rise for 1 h`. Times and temperatures are
-  highlighted wherever they stand.
-- **Say what to do meanwhile** in the step it is done during: `cover and leave to rise
-  for 1 h, meanwhile heat the oven to 220 °C`. That is how it reaches the cook at the
-  moment it is needed.
-- **One instruction, one sentence.** Lower case, no full stop; lekka capitalises it.
+List the steps in the order a cook does them. Each one carries on from the one before it,
+and nothing needs to be said about that.
 
-## Ingredients
+`from` is only for the two places where that is not so. It names earlier steps by their
+headings, exactly as written:
 
-The steps show an ingredient by its amount and name alone. So decide for every word
-you have about it: is it needed at the stove, or before?
+- **Something starts that has nothing to do with the step before** - a sauce, a filling, a
+  second dough. Its first step has `"from": []`.
+- **Things come together.** The step that does it names what it takes: `"from": ["Chill
+  the dough", "Mix the filling"]`.
 
-- **The name** is what you reach for when the step comes: a noun, and any word that
-  changes which thing you take. `black pepper`, not the white; `lukewarm water`, since
-  cold would be wrong at that moment; `brown sugar`, `egg yolks`. A temperature it
-  must have when it goes in is part of the name too: `water 35 °C`, `boiling water`.
-  When a recipe uses two of a kind, the name tells them apart: `rye flour` and `wheat
-  flour`. Nothing more: two or three words at most.
-- **The aside** is for before cooking: what to buy, which kind to choose, how to
-  prepare it before you start. A grade or variety (`Type 550`, `coarse`), what you do
-  to it beforehand (`chopped`, `freshly ground`, `peeled`), an
-  alternative (`or plain yogurt`, `e.g. sunflower`). It is shown in the list above
-  the steps and on the shopping list, never in the steps. `salt` with the aside
-  `coarse`, but `black pepper` as its name.
-- **The same thing has the same name and aside every time it is used.** That is how
-  the list knows to add it up: coarse salt in two steps is `salt`, `coarse` both
-  times, and the list says 2 tbsp. `salt` and `coarse salt` would be two things to buy.
-- **The amount** is the source's, as the source gives it: `300 g`, `2 tsp`, `1 cube`.
-  A range stays a range, `40-60 g`; both ends scale. Words where there is no number,
-  `pinch`, `to taste`; they do not scale. No amount at all is fine; leave it out.
-- **Numbers are decimals**, `0.5 l` or `0,5 l`, never `½`: a fraction is read as words
-  and will not scale.
-- **Do not invent precision** the source does not have, and do not round away what it
-  has.
+A result can go into two steps. After "Separate the eggs", one step takes the yolks and a
+later one the whites: both name `"Separate the eggs"` in `from`, and their texts say which
+part. A sauce served on the side comes together with the rest at the latest in the last
+step, "Serve".
 
-## The rest of the recipe
+## The fields
 
-- **`title`** is the name of the dish. What it makes goes in **`yields`**: a number and
-  what of, `12 pancakes`, `1 loaf`.
-- **`preparations`** are what to know or do before the first step, in the order it is
-  done, each an object: `{ "preparation": "start the evening before" }`, `{ "preparation":
-  "heat the oven to 180 °C" }`, `{ "preparation": "butter and flour a loaf tin" }`. lekka shows them before the first step, unnumbered. They are the only place
-  for a preparation: no step has one among its children.
-- **`source`** is where the recipe came from, if anything says so: its address.
-- **`aliases`** are the other names somebody might search for it under: other languages,
-  the dish it is a kind of, what sets it apart. A vegan cheesecake on cashews might
-  have `["cheesecake", "Käsekuchen", "vegan", "cashew"]`.
-- **`notes`** hold what is worth knowing about the recipe as a whole and is not part of
-  the flow: how it keeps, what it goes with, what to try next time. Not instructions:
-  when to start is a preparation, since it is the first thing to know.
+**`step`**, the heading: two to four words that name what comes out of the step: "Make the
+dough", "Chill the dough", in German "Sauerteig ansetzen", "Teig ruhen lassen". Later texts
+call the result by that name: "the dough". No numbers, no time, no temperature.
 
-## Language and units
+**`time`**: how long all of the step takes, as a number and `s`, `min` or `h`: `30 min`,
+`12-16 h`, `1.5 h`, `2 min per side`. Only when the cook has to wait or watch the clock;
+"chop the onions" has none. Shorter times within a step belong in its text.
 
-Write in the language of the source and keep its units, unless whoever asks for the
-recipe wants another language or other units. lekka does not mind which.
+**`ingredients`**: what goes in during this step, in the order it goes in. Leave it out when
+nothing new does.
 
-## Characters to avoid
+- `name`: a noun and what tells it from others on the shelf. The same thing has the same
+  name in every step, or it is not added up.
+- `amount`: the source's: `300 g`, `2 tsp`, `40-60 g`, `2`, `to taste`. Decimals, no
+  fractions: `0.5 l`. Leave it out when there is none, and never make one up.
+- `state`: almost always how warm it is. Rarely needed.
 
-lekka keeps a recipe as text, where round brackets and colons have a meaning of their
-own. So:
+**`text`**: what to do, in full sentences, as you would tell somebody standing next to you.
 
-- no round brackets in a title, yields, step, ingredient, preparation or aside; what
-  would go in brackets is what the aside is for
-- no colon in an ingredient's name
+- Say only what heading, time and ingredients do not say already. When they say it all, as
+  for "Chill the dough", 30 min, leave the text out.
+- When everything goes in at once, do not list it again: "Knead until smooth."
+- Name an ingredient when something is done to it alone, and never with its amount.
+- Say what is done meanwhile in the step it is done during: "Meanwhile heat the oven to
+  220 °C."
+- Write heat and shorter times as numbers: "15 min at 250 °C, then 190 °C."
+
+**`title`**, and **`yields`**: a number and what of, `12 pancakes`, `1 loaf`.
+**`preparations`**: short sentences, in the order they are done. **`source`**: its address.
+**`aliases`**: other names somebody might search for it under. **`notes`**: what is worth
+knowing and not to be done.
+
+Write in the language of the source and keep its units, unless you are asked for others.
+Do not use round brackets in names and headings, nor a colon in an ingredient's name.
+
+## Edge cases
+
+- **Boiling water.** Putting the kettle on is trivial, so it is a state: `water`, `boiling`.
+- **Butter at room temperature.** It is simply so when it goes in, so it is a state - but
+  somebody has to think of it in time, so there is a preparation as well: "Take the butter
+  out of the fridge 1 h before."
+- **Melted butter.** That is work: "Melt the butter" in the text of the step that needs it,
+  or a step of its own when it has to cool.
+- **Beans soaked overnight.** They end up in the food, so it is a step: "Soak the beans",
+  `12 h`. "Start the evening before" is the preparation.
+- **Heating the oven.** Nothing of it ends up in the food. When baking begins at once it is a
+  preparation; otherwise the text of the step before says "Meanwhile heat the oven to 200 °C."
+- **A pinch of salt here, more there.** Two ingredients, in two steps, both named `salt`.
 
 ## Example
 
 From this source:
 
-> Mix flour, salt and dry yeast. Add lukewarm water and knead for 10 minutes. Cover
-> and let rise for 1 hour, and heat the oven to 220 °C meanwhile. Grease a loaf tin,
-> put the dough in and bake for 40 minutes.
+> **Onion tart.** For the dough, rub 125 g cold butter into 250 g flour and a pinch of salt,
+> add 3 tbsp cold water and chill for 30 minutes. Peel and thinly slice 1 kg onions and fry
+> them in 2 tbsp oil over medium heat for 20 minutes until golden. Whisk 3 eggs with 200 ml
+> cream and 1 tsp salt and stir in the onions. Heat the oven to 200 °C. Roll out the dough,
+> line a greased 26 cm tin, pour in the filling and bake for 40 minutes on the lowest rack.
 
 ```json
 {
-  "title": "Sandwich loaf",
-  "yields": "1 loaf",
-  "source": "https://example.com/sandwich-loaf",
-  "aliases": ["white bread", "tin loaf", "yeast bread"],
-  "preparations": [{ "preparation": "grease a loaf tin" }],
-  "root": {
-    "step": "bake 220 °C 40 min",
-    "sentence": "bake at 220 °C for 40 min",
-    "children": [
-      {
-        "step": "put in tin",
-        "sentence": "put the dough into the tin",
-        "children": [
-          {
-            "step": "rise 1 h",
-            "aside": "covered",
-            "sentence": "cover and leave to rise for 1 h, meanwhile heat the oven to 220 °C",
-            "children": [
-              {
-                "step": "knead 10 min",
-                "sentence": "pour in {lukewarm water} and knead for 10 min",
-                "children": [
-                  {
-                    "step": "mix",
-                    "sentence": "mix {flour}, {salt} and {dry yeast}",
-                    "children": [
-                      { "ingredient": "flour", "aside": "strong white, or plain", "amount": "500 g" },
-                      { "ingredient": "salt", "amount": "10 g" },
-                      { "ingredient": "dry yeast", "amount": "7 g" }
-                    ]
-                  },
-                  { "ingredient": "lukewarm water", "amount": "350 ml" }
-                ]
-              }
-            ]
-          }
-        ]
-      }
-    ]
-  }
+  "title": "Onion tart",
+  "yields": "1 tart",
+  "source": "https://example.com/onion-tart",
+  "aliases": ["Zwiebelkuchen", "quiche"],
+  "preparations": ["Grease a 26 cm tart tin"],
+  "steps": [
+    {
+      "step": "Make the dough",
+      "ingredients": [
+        { "name": "flour", "amount": "250 g" },
+        { "name": "salt", "amount": "1 pinch" },
+        { "name": "butter", "state": "cold", "amount": "125 g" },
+        { "name": "water", "state": "cold", "amount": "3 tbsp" }
+      ],
+      "text": "Rub the butter into the flour and salt, add the water and bring together quickly."
+    },
+    { "step": "Chill the dough", "time": "30 min" },
+    {
+      "step": "Slice the onions",
+      "from": [],
+      "ingredients": [{ "name": "onions", "amount": "1 kg" }],
+      "text": "Peel the onions and slice them thinly."
+    },
+    {
+      "step": "Fry the onions",
+      "time": "20 min",
+      "ingredients": [{ "name": "oil", "amount": "2 tbsp" }],
+      "text": "Fry in oil over medium heat until golden. Meanwhile heat the oven to 200 °C."
+    },
+    {
+      "step": "Mix the filling",
+      "ingredients": [
+        { "name": "eggs", "amount": "3" },
+        { "name": "cream", "amount": "200 ml" },
+        { "name": "salt", "amount": "1 tsp" }
+      ],
+      "text": "Whisk the eggs with cream and salt, then stir in the fried onions."
+    },
+    {
+      "step": "Fill the tin",
+      "from": ["Chill the dough", "Mix the filling"],
+      "text": "Roll out the dough, line the tin with it and pour in the filling."
+    },
+    { "step": "Bake the tart", "time": "40 min", "text": "On the lowest rack, until golden." }
+  ]
 }
 ```
 
-Greasing the tin goes into nothing and can be done before anything else, so it is the
-recipe's preparation, shown before the first step. Heating the oven goes into nothing
-too, but it happens while the dough rises, so the rise's sentence says it. "Cover" is a
-condition, not an action, so it is the aside of the rise. The water joins at kneading,
-not at mixing, because the source adds it afterwards.
+Why it is so: chilling is waiting, so it is a step of its own, and heading and time say all
+there is to say. Slicing the onions is work, so it is a step and not a word behind the
+onions; it has nothing to do with the dough, so it starts with `"from": []`. The oil goes in
+once the onions are sliced, so frying is a new step. The dough and the filling meet in the
+tin, which is the only other place that needs a `from`. No text holds an amount, and
+`salt` has one name in both its steps.
 
-"Lukewarm" is part of the water's name, because it matters the moment the water goes
-in. Which flour to buy matters only in the shop, so it is the flour's aside. The
-dough is named in plain words; only a step's own ingredients take braces. The steps
-read:
+## Before you finish
 
-> *before* Grease a loaf tin
->
-> 1 Mix **flour**, **salt** and **dry yeast**, with `500 g flour`, `10 g salt` and
-> `7 g dry yeast` under it
->
-> 2 Pour in **lukewarm water** and knead for `10 min`, with `350 ml lukewarm water`
-> under it
->
-> 3 Cover and leave to rise for `1 h`, meanwhile heat the oven to `220 °C`
->
-> 4 Put the dough into the tin
->
-> 5 Bake at `220 °C` for `40 min`
-
-## Checks before you finish
-
-- It is one JSON object, valid against `recipe.schema.json`, and nothing else.
-- Every ingredient in the source is there, with the source's amount.
-- Every entry without children is a real ingredient, not an instruction. Preparations
-  are only in `preparations`, and only what comes before the first step.
-- Every step has at least one ingredient flowing into it, directly or through earlier
-  steps.
-- No step merges nothing and changes nothing.
-- Ingredients that go in together are next to each other.
-- Read from the innermost steps outward, it sounds like the source.
-- Every step has a sentence. It names every ingredient its step takes in braces,
-  exactly once and exactly as written, names nothing else in braces, and holds no
-  amount.
-- Read in order, the sentences are the recipe as a cook would write it down.
-- Every word a cook needs at the stove to take the right ingredient is in its name;
-  an ingredient's aside holds only what matters before cooking.
+- One JSON object, valid against `recipe.schema.json`, and nothing around it.
+- Every ingredient of the source is there, with the source's amount, in the step it goes into.
+- No work hides in a `name` or a `state`: nothing chopped, diced, peeled or melted.
+- No amount of an ingredient stands in a `text`.
+- No step has two waits, and none exists that adds nothing and changes nothing.
+- Read from the top, headings and texts are the recipe as a cook would tell it.

@@ -1,44 +1,48 @@
+import { flowOf } from './card.js'
+
 /** A card to the table that draws it. Columns are numbered from 1; column 0 is the ingredients. */
 export function buildGrid(card) {
-  if (!card.root) return { rows: [], cells: [], frees: [], band: [], columns: 0 }
-  return buildForest([card.root], card.preparations)
+  return layOut(treeOf(card), card.preparations)
 }
 
 /**
- * Several strands in one table, for a card that is still being written.
+ * The steps as a tree, the last one its root: a step's children are what flows into it,
+ * the results of earlier steps first, then what it adds.
  *
- * A finished card has one root and this is that case. Half-written it has several, and
- * they belong in one table rather than one each: they share the ingredient column, and
- * an ingredient nobody has used yet is not a separate idea needing a separate drawing -
- * it is a row with nothing to the right of it, which the layout already draws as free
- * area.
- *
- * Every root is placed on the same last column. Right alignment (`LAYOUT.md`) already
- * moves a short strand right until it sits in front of the merge; here the merge has
- * not been written yet, so the strands align to where it will be. The point of doing it
- * now is that writing it later then moves nothing.
+ * A result that goes into two steps - eggs, separated - has one place in a tree. It
+ * stands under the first step that takes it, and under any later one it is a row of its
+ * own, by name, like an ingredient.
  */
-export function buildForest(strands, preparations = []) {
+export function treeOf(card) {
+  const flow = flowOf(card.steps)
+  const nodes = new Map(card.steps.map((step) => [step, { kind: 'step', title: step.title, time: step.time, children: [] }]))
+  const placed = new Set()
+  for (const step of card.steps) {
+    const { children } = nodes.get(step)
+    for (const one of flow.get(step)) {
+      children.push(placed.has(one) ? { kind: 'result', name: one.title } : nodes.get(one))
+      placed.add(one)
+    }
+    for (const ingredient of step.ingredients) children.push({ kind: 'ingredient', ...ingredient })
+  }
+  return nodes.get(card.steps.at(-1)) ?? null
+}
+
+/** A tree of steps to its rows and cells, and what is prepared before the first of them. */
+export function layOut(root, preparations = []) {
+  if (!root) return { rows: [], cells: [], frees: [], band: preparations, columns: 0 }
   const rows = []
   const span = new Map()
-  for (const strand of strands) measure(strand, rows, span)
-
+  measure(root, rows, span)
+  const { column: columns } = span.get(root)
   const cells = []
-  const columns = Math.max(0, ...strands.map((strand) => span.get(strand).column))
-  for (const strand of strands) place(strand, columns, span, cells)
-
-  return {
-    rows,
-    cells,
-    frees: findFrees(occupy(rows, cells, columns)),
-    band: buildBand(preparations, cells),
-    columns,
-  }
+  place(root, columns, span, cells)
+  return { rows, cells, frees: findFrees(occupy(rows, cells, columns)), band: preparations, columns }
 }
 
 function measure(node, rows, span) {
   const row = rows.length
-  if (node.kind === 'ingredient') {
+  if (node.kind !== 'step') {
     rows.push(node)
     span.set(node, { row, rowSpan: 1, column: 0 })
     return
@@ -46,7 +50,6 @@ function measure(node, rows, span) {
 
   let column = 0
   for (const child of node.children) {
-    if (child.kind === 'preparation') continue
     measure(child, rows, span)
     column = Math.max(column, span.get(child).column)
   }
@@ -54,47 +57,10 @@ function measure(node, rows, span) {
 }
 
 function place(node, column, span, cells) {
-  if (node.kind === 'ingredient') return
+  if (node.kind !== 'step') return
   const { row, rowSpan } = span.get(node)
   cells.push({ node, column, columnSpan: 1, row, rowSpan })
-  for (const child of node.children)
-    if (child.kind !== 'preparation') place(child, column - 1, span, cells)
-}
-
-/**
- * The band: every preparation on the card, over the column it comes before.
- *
- * A preparation is always something done before something else, and what it is done
- * before is a step. One belonging to the recipe is the same thing said about the first
- * step, so it goes over the ingredient block - column 0 here - which is what comes
- * before every column there is.
- *
- * The column is worked out here and never stored. That answers the objection this was
- * once dropped for: a column is `max(column(input)) + 1`, so inserting a step upstream
- * moves every column after it - and the preparation moves with its step, because the
- * step is what it is attached to and the column is only where that step is standing
- * today.
- *
- * They pack into as few rows as will hold them. Two preparations on the same step need
- * two rows; two on different steps share one.
- */
-function buildBand(global, cells) {
-  const wanted = [
-    ...global.map((node) => ({ node, column: 0 })),
-    ...cells.flatMap((cell) =>
-      (cell.node.children ?? [])
-        .filter((child) => child.kind === 'preparation')
-        .map((node) => ({ node, column: cell.column })),
-    ),
-  ]
-
-  const rows = []
-  for (const entry of wanted) {
-    let row = rows.find((held) => held.every((one) => one.column !== entry.column))
-    if (!row) rows.push((row = []))
-    row.push(entry)
-  }
-  return rows.map((row) => [...row].sort((a, b) => a.column - b.column))
+  for (const child of node.children) place(child, column - 1, span, cells)
 }
 
 function occupy(rows, cells, columns) {

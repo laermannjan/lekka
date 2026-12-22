@@ -2,49 +2,119 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 
-import { parseCard, formatCard, formatJson, ParseError } from '../app/card.js'
+import { parseCard, formatCard, flowOf, ParseError } from '../app/card.js'
 import { parseAmount, formatAmount, scaleAmount, showAmount } from '../app/amount.js'
 
-const PANCAKES = `# Pfannkuchen (12 Stück)
-> für Ida
-* Pfanne vorheizen
+const BREAD = `# Roggenbrot (1 Laib)
+> hält sich 5 Tage
+* Am Vorabend beginnen
+* Eine Kastenform (30 cm) einfetten
 
-- braten (2 min je Seite)
-  - verrühren
-    - Mehl (Type 550): 250 g
-    - Milch: 0,5 l
-    - Eier: 2
-  - schmelzen
-    - Butter: 30 g
+## Sauerteig ansetzen
+- Roggenmehl: 240 g
+- Wasser (35 °C): 240 g
+Alles verrühren.
+
+## Sauerteig reifen lassen (12-16 h)
+
+## Brühstück ansetzen (2 h)
+<
+- Roggenschrot: 300 g
+- Wasser (kochend): 300 g
+Den Schrot übergießen.
+Abgedeckt auskühlen lassen.
+
+## Teig vermengen
+< Sauerteig reifen lassen, Brühstück ansetzen
+- Salz
+
+## Backen (60 min)
+Bei 220 °C.
 `
 
+const titles = (steps) => steps.map((step) => step.title)
+
 test('the card head', () => {
-  const card = parseCard(PANCAKES)
-  assert.equal(card.title, 'Pfannkuchen')
-  assert.equal(card.yields, '12 Stück')
-  assert.deepEqual(card.notes, ['für Ida'])
-  assert.deepEqual(card.preparations, [
-    { kind: 'preparation', text: 'Pfanne vorheizen', aside: null },
-  ])
+  const card = parseCard(BREAD)
+  assert.equal(card.title, 'Roggenbrot')
+  assert.equal(card.yields, '1 Laib')
+  assert.deepEqual(card.notes, ['hält sich 5 Tage'])
+  assert.deepEqual(card.preparations, ['Am Vorabend beginnen', 'Eine Kastenform (30 cm) einfetten'])
 })
 
-test('children make a step, their absence an ingredient', () => {
-  const { root } = parseCard(PANCAKES)
-  assert.equal(root.kind, 'step')
-  assert.equal(root.verb, 'braten')
-  assert.equal(root.aside, '2 min je Seite')
-  assert.deepEqual(
-    root.children.map((child) => child.verb),
-    ['verrühren', 'schmelzen'],
-  )
-
-  const flour = root.children[0].children[0]
-  assert.deepEqual(flour, {
-    kind: 'ingredient',
-    name: 'Mehl',
-    aside: 'Type 550',
-    amount: { kind: 'number', value: 250, unit: 'g' },
+test('a step is its heading, its time, what goes in, and its text', () => {
+  const { steps } = parseCard(BREAD)
+  assert.deepEqual(titles(steps), ['Sauerteig ansetzen', 'Sauerteig reifen lassen', 'Brühstück ansetzen', 'Teig vermengen', 'Backen'])
+  assert.deepEqual(steps[0], {
+    title: 'Sauerteig ansetzen',
+    time: null,
+    ingredients: [
+      { name: 'Roggenmehl', state: null, amount: { kind: 'number', value: 240, unit: 'g' } },
+      { name: 'Wasser', state: '35 °C', amount: { kind: 'number', value: 240, unit: 'g' } },
+    ],
+    text: 'Alles verrühren.',
+    from: null,
   })
+  assert.equal(steps[1].time, '12-16 h')
+  assert.equal(steps[1].text, '')
+  assert.equal(steps[2].text, 'Den Schrot übergießen.\nAbgedeckt auskühlen lassen.')
+  assert.deepEqual(steps[3].ingredients, [{ name: 'Salz', state: null, amount: null }])
+})
+
+test('a step carries on from the one before, unless a line says what it takes', () => {
+  const { steps } = parseCard(BREAD)
+  const flow = [...flowOf(steps).values()].map(titles)
+  assert.deepEqual(flow, [[], ['Sauerteig ansetzen'], [], ['Sauerteig reifen lassen', 'Brühstück ansetzen'], ['Teig vermengen']])
+  assert.deepEqual(steps[2].from, [])
+  assert.deepEqual(steps[3].from, [steps[1], steps[2]])
+  assert.equal(steps[4].from, null)
+})
+
+test('what no step took goes into the last one, since it all ends in one dish', () => {
+  const { steps } = parseCard('# A\n\n## Braten\n- Fleisch\n\n## Soße\n<\n- Sahne\n\n## Servieren\n')
+  assert.deepEqual(titles(flowOf(steps).get(steps[2])), ['Braten', 'Soße'])
+  assert.equal(steps[2].from, null, 'worked out, not written down')
+})
+
+test('a result can go into two steps', () => {
+  const text = `# Biskuit
+
+## Eier trennen
+- Eier: 4
+
+## Teig rühren
+- Zucker: 100 g
+
+## Eischnee schlagen
+< Eier trennen
+
+## Unterheben
+`
+  const { steps } = parseCard(text)
+  assert.deepEqual(steps[2].from, [steps[0]])
+  assert.deepEqual(titles(flowOf(steps).get(steps[3])), ['Teig rühren', 'Eischnee schlagen'])
+  assert.equal(formatCard(parseCard(text)), text)
+})
+
+test('a step is named by its heading, or by its number where that finds it no more', () => {
+  const twice = '# A\n\n## Ruhen\n- Teig\n\n## Ruhen\n<\n- Brei\n\n## Rühren, kneten\n<\n- Ei\n\n## Mischen\n< 1, 2, 3\n'
+  const card = parseCard(twice)
+  assert.deepEqual(card.steps[3].from, card.steps.slice(0, 3))
+  assert.equal(formatCard(card), twice)
+  assert.throws(() => parseCard('# A\n\n## Ruhen\n- Teig\n\n## Mischen\n< Backen\n'), /No earlier step is called Backen/)
+  assert.throws(() => parseCard('# A\n\n## Ruhen\n- Teig\n\n## Mischen\n< 2\n'), /No earlier step/)
+  assert.throws(() => parseCard('# A\n\n## Ruhen\n- Teig\n\n## Mischen\n< Mischen\n'), /No earlier step/)
+})
+
+test('what only says that a step carries on is not kept', () => {
+  const card = parseCard('# A\n\n## Rühren\n<\n- Mehl\n\n## Backen\n< Rühren\n')
+  assert.deepEqual(card.steps.map((step) => step.from), [null, null])
+  assert.equal(formatCard(card), '# A\n\n## Rühren\n- Mehl\n\n## Backen\n')
+})
+
+test('a mark is one only with a space after it: a text may start with a number below nothing', () => {
+  const [step] = parseCard('# A\n\n## Einfrieren\n- Beeren\n-18 °C reichen.\n').steps
+  assert.equal(step.text, '-18 °C reichen.')
 })
 
 test('amounts', () => {
@@ -75,176 +145,30 @@ test('scaling', () => {
   assert.equal(formatAmount(scaleAmount(parseAmount('1 Prise Salz'), 0.04)), '0,04 Prise Salz')
   assert.equal(formatAmount(scaleAmount(parseAmount('1'), 0.1)), '0,5')
   assert.equal(formatAmount(scaleAmount(parseAmount('2,5 kg'), 1)), '2,5 kg')
+  assert.equal(showAmount(parseAmount('40-60 g')), '40–60 g', 'shown with a dash, written with a hyphen')
 })
 
 test('errors carry the line', () => {
-  const bad = (text) => assert.throws(() => parseCard(text), ParseError)
-  bad('# A\n- x\n- y\n') // two outermost lines
-  bad('# A\n# B\n')
-  bad('# A\nMehl: 250 g\n')
-  bad('# A\n- a\n      - b\n') // skips a level
-  bad('- a\n') // no title
-
-  try {
-    parseCard('# A\n- a\n   - b\n')
-  } catch (error) {
-    assert.equal(error.line, 3)
-  }
-})
-
-test('a preparation can hang under the step it precedes', () => {
-  const card = parseCard(`# A
-
-- backen
-  * Ofen vorheizen (200 °C)
-  - in Form geben
-    - Teig: 1
-`)
-  assert.deepEqual(card.root.children[0], {
-    kind: 'preparation',
-    text: 'Ofen vorheizen',
-    aside: '200 °C',
-  })
-  assert.equal(formatCard(card).includes('  * Ofen vorheizen (200 °C)'), true)
-  assert.deepEqual(parseCard(formatCard(card)), card)
-})
-
-test('every line needs its own text', () => {
-  assert.throws(() => parseCard('# A\n-\n  - c: 1\n'), ParseError)
-  assert.throws(() => parseCard('# A\n- a\n  - : 1\n'), ParseError)
-  assert.throws(() => parseCard('# A\n- a\n  *\n  - c: 1\n'), ParseError)
-})
-
-test('a preparation has no inputs, a step has an ingredient', () => {
-  assert.throws(() => parseCard('# A\n- a\n  * b\n    - c: 1\n'), ParseError)
-  assert.throws(() => parseCard('# A\n- a\n  * b\n'), ParseError)
+  const bad = (text, line) => assert.throws(() => parseCard(text), (error) => error instanceof ParseError && error.line === line)
+  bad('# A\n# B\n', 2)
+  bad('# A\nMehl: 250 g\n', 2)
+  bad('## Rühren\n- Mehl\n', 1)
+  bad('# A\n\n##\n- Mehl\n', 3)
+  bad('# A\n*\n', 2)
+  bad('# A\n\n## Rühren\n- : 1\n', 4)
+  bad('# A\n\n## Rühren\n- Mehl\n* Ofen heizen\n', 5)
+  bad('# A\n\n## Backen\n', 3)
+  bad('# A\n\n## Rühren\n- Mehl\n\n## Soße\n<\n', 6)
 })
 
 test('writing round-trips', () => {
-  const card = parseCard(PANCAKES)
-  assert.equal(formatCard(card), PANCAKES)
-  assert.deepEqual(parseCard(formatCard(card)), card)
+  assert.equal(formatCard(parseCard(BREAD)), BREAD)
+  assert.deepEqual(parseCard(formatCard(parseCard(BREAD))), parseCard(BREAD))
 })
 
 test('the sample cards round-trip', () => {
   for (const name of readdirSync('test/cards')) {
-    const text = readFileSync(`test/cards/${name}`, 'utf8')
-    const card = parseCard(text)
+    const card = parseCard(readFileSync(`test/cards/${name}`, 'utf8'))
     assert.deepEqual(parseCard(formatCard(card)), card, name)
-    assert.equal(formatCard(parseCard(formatCard(card))), formatCard(card), name)
   }
-})
-
-test('the example in the guide is the card it means, and uses only what the schema has', () => {
-  const guide = readFileSync(new URL('../GUIDE.md', import.meta.url), 'utf8')
-  const schema = JSON.parse(readFileSync(new URL('../recipe.schema.json', import.meta.url), 'utf8'))
-  const example = JSON.parse(/```json\n([\s\S]*?)```/.exec(guide)[1])
-
-  assert.equal(
-    formatJson(example),
-    `# Sandwich loaf (1 loaf)
-> source: https://example.com/sandwich-loaf
-> aliases: white bread, tin loaf, yeast bread
-* grease a loaf tin
-
-- bake 220 °C 40 min
-  > bake at 220 °C for 40 min
-  - put in tin
-    > put the dough into the tin
-    - rise 1 h (covered)
-      > cover and leave to rise for 1 h, meanwhile heat the oven to 220 °C
-      - knead 10 min
-        > pour in {lukewarm water} and knead for 10 min
-        - mix
-          > mix {flour}, {salt} and {dry yeast}
-          - flour (strong white, or plain): 500 g
-          - salt: 10 g
-          - dry yeast: 7 g
-        - lukewarm water: 350 ml
-`,
-  )
-
-  const known = (keys, entry) => Object.keys(entry).every((key) => keys.includes(key))
-  const defs = schema.$defs
-  const entry = (node) =>
-    ['step', 'ingredient', 'preparation'].some(
-      (kind) => kind in node && known(Object.keys(defs[kind].properties), node),
-    ) && (node.children ?? []).every(entry)
-  assert.ok(known(Object.keys(schema.properties), example))
-  assert.ok(entry(example.root))
-})
-
-test('JSON is forgiven what an assistant gets wrong in form, not in substance', () => {
-  const text = formatJson({
-    title: 'Pfannkuchen\n',
-    root: {
-      step: 'verrühren',
-      children: [
-        { ingredient: 'Mehl', amount: 250, unit: 'g' },
-        { ingredient: 'Milch', amount: '0,5 l', aside: 'kalt\noder warm' },
-      ],
-    },
-  })
-  assert.equal(text, '# Pfannkuchen\n\n- verrühren\n  - Mehl: 250 g\n  - Milch (kalt oder warm): 0,5 l\n')
-
-  assert.throws(() => formatJson([]), ParseError)
-  assert.throws(() => formatJson({ title: 'A' }), /root step/)
-  assert.throws(() => formatJson({ title: 'A', root: { pour: 'x' } }), ParseError)
-
-  // What the text would quietly read as something else.
-  const bake = (children) => ({ title: 'A', root: { step: 'bake', children } })
-  assert.throws(() => formatJson(bake([{ ingredient: 'flour (550)', amount: '1 kg' }])), /no brackets/)
-  assert.throws(() => formatJson(bake([{ ingredient: 'flour', aside: 'type (550)' }])), /no brackets/)
-  assert.throws(() => formatJson(bake([{ ingredient: 'flour: 550' }])), /no colon/)
-  assert.throws(
-    () => formatJson({ ...bake([{ ingredient: 'flour' }]), preparations: [{ ingredient: 'salt' }] }),
-    /Only preparations/,
-  )
-  assert.throws(() => formatJson({ title: 'A', root: { step: 'nichts', children: [] } }), ParseError)
-
-  // A preparation written as just its words, and a step that nothing goes into, are
-  // preparations; only the last step must take something.
-  assert.equal(
-    formatJson({
-      title: 'Brot',
-      preparations: ['start the evening before'],
-      root: { step: 'bake', children: [{ step: 'heat the oven', children: [] }, { ingredient: 'dough' }] },
-    }),
-    '# Brot\n* start the evening before\n\n- bake\n  * heat the oven\n  - dough\n',
-  )
-})
-
-test('a step may say itself as a sentence, on a line right under it', () => {
-  const text = `# Erdkruste
-
-- verrühren (Flexi-Rührer)
-  > den Sauerteig mit {Wasser 70 °C}, {Roggenvollkornmehl} und {Salz} verrühren
-  - reifen 12 h
-    - Sauerteig: 300 g
-  - Wasser 70 °C: 250 g
-  - Roggenvollkornmehl: 355 g
-  - Salz: 8 g
-`
-  const card = parseCard(text)
-  assert.equal(card.root.sentence, 'den Sauerteig mit {Wasser 70 °C}, {Roggenvollkornmehl} und {Salz} verrühren')
-  assert.equal(card.root.children[0].sentence, undefined, 'a step without one has none')
-  assert.equal(formatCard(card), text)
-
-  const fails = (body, why) => assert.throws(() => parseCard(`# A\n\n${body}`), why)
-  fails('- mischen\n  - Mehl: 1 kg\n  > Mehl mischen\n', /right under its step/)
-  fails('- mischen\n  > Mehl mischen\n  > noch einmal\n  - Mehl: 1 kg\n', /right under its step/)
-  fails('- mischen\n    > Mehl mischen\n  - Mehl: 1 kg\n', /right under its step/)
-  fails('- mischen\n  - Mehl: 1 kg\n    > Mehl\n', /needs an ingredient/)
-  fails('- mischen\n  >\n  - Mehl: 1 kg\n', /needs words/)
-})
-
-test("a brace in JSON around anything but its step's own ingredient is read as the word it holds", () => {
-  const step = (sentence) => ({
-    title: 'A',
-    root: { step: 'mix', sentence, children: [{ ingredient: 'flour', amount: '1 kg' }, { ingredient: 'salt' }] },
-  })
-  assert.match(formatJson(step('mix {flour} and {salt}')), /\n {2}> mix \{flour\} and \{salt\}\n/)
-  assert.match(formatJson(step('mix (gently) {flour}, the rest later')), /> mix \(gently\) \{flour\}/)
-  assert.match(formatJson(step('mix {flour} into {the dough}')), /> mix \{flour\} into the dough\n/)
-  assert.doesNotMatch(formatJson(step('  ')), />/)
 })

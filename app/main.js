@@ -1,6 +1,6 @@
 import { parseCard, ParseError } from './card.js'
 import * as api from './api.js'
-import { toDraft } from './edit.js'
+import { blankDraft, toDraft } from './edit.js'
 import { renderWriter } from './write.js'
 import { section } from './page.js'
 import {
@@ -494,7 +494,7 @@ function showEditor(id, draft) {
 
 function showWriting() {
   history.replaceState(null, '', '/new')
-  showEditor(null, { title: '', yields: null, notes: [], preparations: [], strands: [] })
+  showEditor(null, blankDraft())
 }
 
 function share(id, card) {

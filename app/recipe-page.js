@@ -1,14 +1,14 @@
-import { formatNumber, fraction, scaleAmount, showAmount } from './amount.js'
+import { formatNumber, fraction, scaleAmount } from './amount.js'
 import { renderReading } from './read.js'
-import { aboutOf, gather, phrase, servings, sourceName, stepsOf, totalTime } from './recipe.js'
-import { before, divider, element, icon, overview, roundButton, said, uses } from './ui.js'
+import { aboutOf, gather, much, servings, sourceName, stepsOf } from './recipe.js'
+import { before, element, icon, overview, roundButton, task } from './ui.js'
 import { t } from './i18n.js'
 
 /**
- * A recipe as it is read before cooking: what it is and how long it takes, how much of it,
- * everything that goes in, gathered once, and then the steps, each a sentence with what it
- * takes listed right under it - or the same flow as a table. Cooking it starts from the bar
- * at the bottom of the screen, which is the caller's.
+ * A recipe as it is read before cooking: what it is, how much of it, everything that goes
+ * in, gathered once, and then the steps, each under its heading with what it takes and what
+ * to do - or the same flow as a table. Cooking it starts from the bar at the bottom of the
+ * screen, which is the caller's.
  *
  * How much is set where it is shown: the stepper counts what the recipe makes, and every
  * amount in the gathered list is a field, typing in one scaling the whole recipe by it.
@@ -22,7 +22,6 @@ import { t } from './i18n.js'
 export function renderRecipe(card, state, on) {
   const steps = stepsOf(card)
   const about = aboutOf(card)
-  const total = totalTime(steps)
 
   // Everything on the screen that says how much, each told the factor and the field typed in.
   const followers = []
@@ -39,7 +38,7 @@ export function renderRecipe(card, state, on) {
     follow(factor, typing)
     on.factor(factor)
   }
-  const shown = (node, amount) => followers.push((factor) => (node.textContent = showAmount(scaleAmount(amount, factor))))
+  const shown = (node, amount) => followers.push((factor) => (node.textContent = much(amount, factor)))
   const field = (amount, label) => {
     const one = amountField(amount, label, change)
     followers.push((factor, typing) => typing !== one.input && one.show(factor))
@@ -47,7 +46,6 @@ export function renderRecipe(card, state, on) {
   }
 
   const facts = element('p', 'facts', undefined, [
-    total ? element('span', 'token time', total) : null,
     element('span', '', steps.length === 1 ? t('1 step') : t('{n} steps', { n: steps.length })),
   ])
   if (about.source) {
@@ -115,7 +113,7 @@ function ingredients(card, field, shown, scaled, factor, shopping) {
       const one = line.amounts.length === 1 ? line.amounts[0] : null
       if (one?.kind === 'number') return element('span', 'amount', undefined, [field(one, one.unit ? t('{name}, in {unit}', { name: line.name, unit: one.unit }) : line.name)])
       // In two units, or as a range, an amount is shown and followed, not typed in.
-      const node = element('span', 'amount', line.amounts.map((each) => showAmount(scaleAmount(each, factor))).join(' + '))
+      const node = element('span', 'amount', line.amounts.map((each) => much(each, factor)).join(' + '))
       if (line.amounts.length === 1 && one) shown(node, one)
       return node
     }),
@@ -163,17 +161,10 @@ function amountField(amount, label, change) {
   }
 }
 
-/** The steps: each a wavy rule with its number, its sentence, and what it takes under it. */
 function method(card, steps, factor, shown) {
   return element('ol', 'method', undefined, [
     card.preparations.length ? element('li', '', undefined, [before(card.preparations)]) : null,
-    ...steps.map((step) =>
-      element('li', '', undefined, [
-        divider(step.n),
-        element('p', 'sentence', undefined, said(phrase(step))),
-        step.ingredients.length ? uses(step.ingredients, factor, shown) : null,
-      ]),
-    ),
+    ...steps.map((step) => element('li', '', undefined, [task(step, factor, shown)])),
   ])
 }
 

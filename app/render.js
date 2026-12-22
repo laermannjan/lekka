@@ -10,14 +10,7 @@ import { t } from './i18n.js'
 const NAME_COLUMN = 3
 const UNIT = /(\d)\s+(?=[^\s\d]{1,3}(?:[\s,]|$))/g
 
-/**
- * A duration inside a verb: `15 min`, `1,5 h`, `70-80 min`.
- *
- * It lived in a module of sums that worked out what a whole recipe takes and weighs.
- * Nothing asks a card those questions any more, so the sums are gone and this is what
- * was left of them - a pattern for finding the one thing in a verb a cook looks for
- * while the pan is already hot.
- */
+/** A duration in a step's words: `15 min`, `1,5 h`, `70-80 min`. */
 const DURATION = /(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*(\d+(?:[.,]\d+)?))?\s*(min|h)\b/g
 
 /** A card as a table. Column 0 of the grid is the three ingredient columns. */
@@ -66,7 +59,7 @@ export function renderGrid(grid, scale = 1, edit = null) {
   const takenBy = new Map()
   for (const cell of grid.cells)
     for (const child of cell.node.children)
-      if (child.kind === 'ingredient') takenBy.set(child, cell.column)
+      if (child.kind !== 'step') takenBy.set(child, cell.column)
   /* A row or a step, as a target: a tap on it opens the form on that one thing. */
   const target = (box, node) => {
     if (!edit?.onPick) return box
@@ -101,23 +94,14 @@ export function renderGrid(grid, scale = 1, edit = null) {
   const bottom = head + 1 + grid.rows.length + adds
 
   /*
-   * Preparations go over the head of the table, each above the column it comes before.
-   *
-   * A preparation is something done before something else, and what it is done before is
-   * a step - so it is drawn over that step's column, above the number that names it,
-   * which is when it happens. One belonging to the recipe is the same thing said about
-   * the first step there is, so it goes over the ingredient block.
-   *
-   * The band is rows 1 to `head`, the head is row `head + 1`, and the rows of the card
-   * go on starting where they always did.
+   * Preparations go over the head of the table, above the ingredient block, which is what
+   * comes before every step there is: rows 1 to `head`, the head itself in the row after.
    */
-  band.forEach((entries, index) => {
-    for (const entry of entries) {
-      const box = preparationField(entry.node)
-      if (entry.column === 0) box.classList.add('whole')
-      area(box, entry.column === 0 ? 1 : lead + entry.column, entry.column === 0 ? lead : 1, index + 1, 1)
-      table.append(box)
-    }
+  band.forEach((text, index) => {
+    const box = element('div', 'preparation whole')
+    box.append(element('span', '', bind(text)))
+    area(box, 1, lead, index + 1, 1)
+    table.append(box)
   })
 
   // The reading view puts steps in this column too, so it names it for what it holds.
@@ -257,26 +241,14 @@ function pad(number) {
   return String(number).padStart(2, '0')
 }
 
-/** A preparation, over the column of the step it comes before. */
-function preparationField(node) {
-  const box = element('div', 'preparation')
-  box.append(element('span', '', bind(node.text)))
-  if (node.aside) box.append(element('span', 'aside', bind(node.aside)))
-  return box
-}
-
 function ingredientFields(node, scale) {
-  // A slice can put a step where ingredients go, standing for everything it consumed.
-  if (node.kind === 'step') {
-    const box = element('div', 'carried', node.verb)
-    if (node.aside) box.append(element('span', 'aside', node.aside))
-    return [{ node: box, column: 1, columnSpan: NAME_COLUMN }]
-  }
+  // What an earlier step made, where a second step takes some of it too.
+  if (node.kind === 'result') return [{ node: element('div', 'carried', node.name), column: 1, columnSpan: NAME_COLUMN }]
 
   const amount = scaleAmount(node.amount, scale)
   const name = element('div', 'name')
   name.append(element('span', 'noun', node.name))
-  if (node.aside) name.append(element('span', 'aside', node.aside))
+  if (node.state) name.append(element('span', 'aside', node.state))
 
   if (amount?.kind === 'words')
     return [
@@ -293,8 +265,7 @@ function ingredientFields(node, scale) {
 
 function stepField(node) {
   const cell = element('div', 'step')
-  cell.append(marked('verb', node.verb))
-  if (node.aside) cell.append(element('div', 'note', bind(node.aside)))
+  cell.append(marked('verb', node.time ? `${node.title} ${node.time}` : node.title))
   return cell
 }
 
@@ -321,12 +292,8 @@ function bind(text) {
 }
 
 /**
- * A line of a step, with its durations marked.
- *
- * How long a step takes is the one thing in a verb a cook looks for while the pan is
- * already hot, and it is buried in the middle of the words. Only the verb is marked: a
- * note holds asides like "rotate every 20 min" and second opinions like "gesamt
- * 70-80 min", and tagging those would mark the same bake twice.
+ * What a step is called and how long it takes, with the time marked: it is the one thing
+ * in the table a cook looks for while the pan is already hot.
  */
 function marked(className, text) {
   const box = element('div', className)

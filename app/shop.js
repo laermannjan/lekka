@@ -1,7 +1,8 @@
 import { fraction, scaleAmount, showAmount } from './amount.js'
-import { gather, marks, servings } from './recipe.js'
-import { element, icon, roundButton, said } from './ui.js'
+import { gather, much, servings } from './recipe.js'
+import { element, icon, named, roundButton } from './ui.js'
 import { t } from './i18n.js'
+import { onlyWarmth } from './words.js'
 
 /**
  * What to buy for a recipe: every ingredient once, at the recipe's factor, less what is
@@ -72,9 +73,7 @@ export function renderShopping(card, factor, kept, on) {
  */
 function buyRow(row, have, cross) {
   const sub = element('span', 'sub', undefined, toBuy(row.left, row.held))
-  const name = element('span', 'name', undefined, said(marks(row.name)))
-  if (row.aside) name.append(' ', element('span', 'quiet', row.aside))
-  const text = element('button', 'text', undefined, [name, sub])
+  const text = element('button', 'text', undefined, [named(row), sub])
   text.type = 'button'
   text.setAttribute('aria-label', t('{name}: not needed, cross it out', { name: row.name }))
   text.onclick = () => cross(row)
@@ -117,7 +116,7 @@ function toBuy(left, held) {
 }
 
 function homeRow(row, restore) {
-  const button = element('button', 'line', undefined, [element('span', 'amount', row.all), element('span', 'name', undefined, said(marks(row.name)))])
+  const button = element('button', 'line', undefined, [element('span', 'amount', row.all), named({ name: row.name })])
   button.type = 'button'
   button.setAttribute('aria-label', t('{name}: put back on the list', { name: row.name }))
   button.onclick = () => restore(row)
@@ -129,9 +128,11 @@ function homeRow(row, restore) {
  * part of it at home; one in two units, or in words, is bought or it is not.
  */
 function rowOf(line, factor, kept) {
-  const key = `${line.name}\u0000${line.aside ?? ''}`
   const one = line.amounts.length === 1 && line.amounts[0].kind !== 'words' ? scaleAmount(line.amounts[0], factor) : null
-  const all = line.amounts.map((amount) => showAmount(scaleAmount(amount, factor))).join(' + ')
+  const all = line.amounts.map((amount) => much(amount, factor)).join(' + ')
+  const { key, name } = line
+  // How warm it goes in is nothing to buy; only a state that says more than that is shown.
+  const state = onlyWarmth(line.state) ? null : line.state
   const have = one ? (kept.have[key] ?? '') : ''
   const held = number(have)
   const left = one ? less(one, held) : null
@@ -140,15 +141,15 @@ function rowOf(line, factor, kept) {
   return {
     key,
     line,
-    name: line.name,
-    aside: line.aside,
+    name,
+    state,
     home: Boolean(kept.home[key]) || gone,
     one,
     all,
     have,
     held,
     left,
-    text: [amount, line.name].filter(Boolean).join(' ') + (line.aside ? `, ${line.aside}` : ''),
+    text: [amount, name].filter(Boolean).join(' ') + (state ? `, ${state}` : ''),
   }
 }
 

@@ -1,34 +1,41 @@
 # lekka
 
-Recipe cards as tables, after the notation on Cooking for Engineers. A recipe is
-a flow: ingredients go into a step, its result goes into the next. The card
-writes that flow down and draws it as a table, where rows are ingredients and
-columns are time.
+A box for recipes. A recipe is its steps in the order they are done, each with a heading,
+how long it takes, what goes in and what to do:
 
 ```
 # Pfannkuchen (12 Stück)
 
-- braten (2 min je Seite)
-  - verrühren
-    - Mehl: 250 g
-    - Milch: 500 ml
-    - Eier: 2
-  - schmelzen
-    - Butter: 30 g
+## Teig anrühren (30 min)
+- Mehl: 250 g
+- Milch: 500 ml
+- Eier: 2
+Glatt verrühren und quellen lassen.
+
+## Butter schmelzen
+<
+- Butter: 30 g
+
+## Pfannkuchen braten (2 min je Seite)
+In der heißen Butter goldgelb braten.
 ```
+
+From that lekka works out the rest: everything that goes in, added up, at whatever is
+being made; a shopping list; a cook mode that walks through the steps with their timers;
+and the recipe as a table, after the notation on Cooking for Engineers, where rows are
+ingredients and columns are time:
 
 ```
 250 g  Mehl   ┐
-500 ml Milch  ├ verrühren ┐
-2      Eier   ┘           │
-                          ├ braten
-30 g   Butter ─ schmelzen ┘        (2 min je Seite)
+500 ml Milch  ├ Teig anrühren 30 min ┐
+2      Eier   ┘                      ├ Pfannkuchen braten 2 min je Seite
+30 g   Butter ─ Butter schmelzen     ┘
 ```
 
 The documents that define it: [FORMAT.md](FORMAT.md) for the file,
 [LAYOUT.md](LAYOUT.md) for the table, [STYLE.md](STYLE.md) for how it looks,
-[GUIDE.md](GUIDE.md) and [recipe.schema.json](recipe.schema.json) for writing a recipe
-from anything, by hand or by a model, and
+[GUIDE.md](GUIDE.md) and [recipe.schema.json](recipe.schema.json) for what a recipe is
+made of and how to write one from anything, by hand or by a model, and
 [ARCHITECTURE.md](ARCHITECTURE.md) for how the software works.
 
 ## Running it
@@ -51,7 +58,7 @@ mise run serve 8081  # somewhere else, for one run
 mise run up          # the container, on http://localhost:8380
 ```
 
-`serve` watches what the server imports - `server/` and the two modules it
+`serve` watches what the server imports - `server/` and the modules it
 shares with the app - and restarts on a change to any of it. The rest of `app/`
 is read from disk on every request, so a browser reload is enough there. The
 image starts the server directly rather than through npm, because it must not
@@ -133,8 +140,8 @@ into a card. It reads the recipe into text, fetches lekka's guide from `/api/gui
 GUIDE.md with the schema - and hands both to Apple's model, which answers with the
 recipe as JSON. `POST /api/cards` takes that JSON as readily as .lekka text, writes it out
 as text, and holds it to the same rules. What the model gets wrong only in form - a
-line around the JSON, a preparation as plain words, a brace around a word that is no
-ingredient of its step - is forgiven. Built by hand in Shortcuts, with your lekka's
+line around the JSON, an amount repeated in a step's text, a time left in its heading,
+a step called by half its name - is put right. Built by hand in Shortcuts, with your lekka's
 address where it says `<lekka>`:
 
 1. Turn on **Show in Share Sheet**; receive **Safari web pages, URLs, Text and PDFs**.

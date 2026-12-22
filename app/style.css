@@ -7,13 +7,12 @@
  *   serif    words: what it is and what to do, and where you are in it
  *   sans     how much and how long, even inside a sentence
  *   label    what you read, and how much
- *   second   context: asides, counts, where it came from
+ *   second   context: how long a step takes, counts, where it came from
  *   time     saffron, for time and nothing else
  *   heat     ember, for heat and nothing else
  *
- * A tinted token is something measured, and tapping it acts on it: an amount
- * scales the recipe, a time starts a timer. One filled button per screen is
- * the thing to do next; round glass gets around; the rest is plain text.
+ * One filled button per screen is the thing to do next; round glass gets
+ * around; the rest is plain text.
  *
  * The screens not drawn this way yet are in `sheet.css`, under `.datasheet`.
  * ========================================================================= */
@@ -27,15 +26,11 @@
   --label: #2a2420;
   --secondary: #756a5c;
   --rule: rgb(42 36 32 / 11%);
-  --wave: rgb(117 106 92 / 45%);
   --ink: #2a2420;
   --on-ink: #f7f2e9;
   --time: #965c05;
   --time-bg: rgb(233 162 59 / 22%);
   --heat: #b03a26;
-  --heat-bg: rgb(232 99 79 / 15%);
-  --band: rgb(42 36 32 / 5%);
-  --band-edge: rgb(255 255 255 / 80%);
   --field: #fffcf6;
   --field-edge: rgb(42 36 32 / 22%);
   --danger: #b03a26;
@@ -60,15 +55,11 @@
     --label: #f4efe6;
     --secondary: #a89f8f;
     --rule: rgb(244 239 230 / 10%);
-    --wave: rgb(168 159 143 / 40%);
     --ink: #f4efe6;
     --on-ink: #1a1814;
     --time: #f2b354;
     --time-bg: rgb(233 162 59 / 17%);
     --heat: #f47f69;
-    --heat-bg: rgb(232 99 79 / 20%);
-    --band: rgb(244 239 230 / 6.5%);
-    --band-edge: rgb(244 239 230 / 7%);
     --field: rgb(244 239 230 / 7%);
     --field-edge: rgb(244 239 230 / 22%);
     --danger: #f47f69;
@@ -165,20 +156,17 @@ body:not(.home) .build {
   display: none;
 }
 
+/* Where the datasheet's dialogs open. With none open it is no part of the page. */
+#layer:empty {
+  display: none;
+}
+
 h1.title {
   font-family: var(--serif);
   font-size: 36px;
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.15;
-}
-
-.heading {
-  font-family: var(--serif);
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 1.25;
-  margin-top: 16px;
 }
 
 .quiet {
@@ -634,112 +622,137 @@ h1.title {
   text-underline-offset: 3px;
 }
 
-/* The steps: a wavy rule starts each, its number set into it, what it takes under it. */
+/* The steps, one under the other: each its number in the margin, its heading, what it
+   takes, and what to do, all on one left edge. */
 .method {
   display: flex;
   flex-direction: column;
-  gap: 26px;
+  gap: 28px;
   list-style: none;
   margin: 32px 0 0;
   padding: 0;
 }
 
-.wave {
-  display: block;
-  height: 8px;
-  overflow: hidden;
-  width: 100%;
-}
-
-.wave path {
-  fill: none;
-  stroke: var(--wave);
-  stroke-linecap: round;
-  stroke-width: 1.5;
-}
-
-.divider {
-  align-items: center;
+.task {
+  align-items: baseline;
   display: flex;
-  gap: 12px;
 }
 
-.divider .wave {
+/* A step's number is where you are, not how much: the serif's italic. */
+.task > .n,
+.later > .n {
+  color: var(--secondary);
+  flex: 0 0 30px;
+  font-family: var(--serif);
+  font-size: 21px;
+  font-style: italic;
+  font-variant-numeric: oldstyle-nums;
+  line-height: 28px;
+}
+
+.does {
   flex: 1;
   min-width: 0;
 }
 
-/* A step's number is where you are, not how much: the serif's italic, in the rule's gap. */
-.divider .n {
-  color: var(--secondary);
-  font-family: var(--serif);
-  font-size: 22px;
-  font-style: italic;
-  font-variant-numeric: oldstyle-nums;
-  line-height: 24px;
-}
-
-.sentence {
-  font-family: var(--serif);
-  font-size: 20px;
-  line-height: 30px;
-  margin-top: 14px;
-}
-
-/* An ingredient the sentence names, a little heavier, pointing at its line below. */
-.use {
-  font-weight: 600;
-}
-
-/* What a step takes, under its sentence, on a band lit along its top and fading into the
-   page below: how much, right-aligned on a third of the line, against what. */
-.uses {
-  background: linear-gradient(to bottom, var(--band) calc(100% - 30px), transparent);
-  box-shadow: inset 0 1px 0 var(--band-edge);
+.head {
+  align-items: flex-start;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  gap: 8px;
+}
+
+.head .heading {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A step's own: the table has a `heading` too, and is the datasheet's to draw. */
+:is(.task, .later) .heading {
+  font-family: var(--serif);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 28px;
+  margin: 0;
+}
+
+/* How long all of it takes, quiet behind the name: it is looked up, not read. */
+.heading .long {
+  color: var(--secondary);
+  font-family: var(--face);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.task .text {
+  font-family: var(--serif);
+  font-size: 18px;
+  line-height: 27px;
+  margin: 4px 0 0;
+  text-wrap: pretty;
+}
+
+.uses + .text {
+  margin-top: 8px;
+}
+
+/* What a step takes, when it is more than one thing: amounts on the heading's edge, names
+   on an edge of their own, as wide as the widest amount needs. */
+.uses {
+  display: grid;
+  font-size: 15px;
+  gap: 3px 12px;
+  grid-template-columns: minmax(60px, max-content) 1fr;
+  line-height: 23px;
   list-style: none;
-  margin: 12px calc(-1 * var(--gutter)) 0;
-  padding: 10px var(--gutter) 22px;
+  margin: 6px 0 0;
+  padding: 0;
 }
 
 .uses li {
   align-items: baseline;
-  display: flex;
-  font-size: 15px;
-  gap: 12px;
-  line-height: 22px;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.uses.bare,
+.uses.bare li {
+  grid-template-columns: 1fr;
 }
 
 .uses .amount {
-  flex: 0 0 calc(33.3% - 6px);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-  text-align: right;
+  white-space: nowrap;
 }
 
 .uses .name {
-  flex: 1;
   min-width: 0;
 }
 
-/* Wider than a phone, the band has no edge of the screen to run to, and fades out at its
-   ends instead. */
+.name > .quiet {
+  color: var(--secondary);
+}
+
+/* An amount said in a text, where a step takes one thing only. */
+.much {
+  font-family: var(--face);
+  font-size: 0.88em;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
 @media (min-width: 760px) {
+  .task .text {
+    font-size: 19px;
+    line-height: 29px;
+  }
+
   .uses {
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
-    mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
-    margin-inline: -32px;
-    padding-inline: 32px;
-  }
-
-  .sentence {
-    font-size: 21px;
-    line-height: 32px;
-  }
-
-  .uses li {
     font-size: 16px;
     line-height: 24px;
   }
@@ -754,35 +767,28 @@ h1.title {
   white-space: nowrap;
 }
 
+/* A time or a heat, wherever it is said: its own colour, and never broken over two lines. */
 .token {
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-  border-radius: 7px;
   font-family: var(--face);
   font-size: 0.88em;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-  padding: 1px 6px;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .token.time {
-  background: var(--time-bg);
   color: var(--time);
 }
 
 .token.heat {
-  background: var(--heat-bg);
   color: var(--heat);
 }
 
-/* A time or a heat inside a name keeps its colour, without a token of its own. */
-.use .token,
+/* In a list it is the size of the words around it. */
 .uses .token,
-.overview .token,
-.shop .name .token {
-  background: none;
-  font-size: 0.9em;
-  padding: 0;
+.uses .num {
+  font-size: 1em;
 }
 
 /* ---- sheets: what slides up from the bottom --------------------------------- */
@@ -1041,15 +1047,11 @@ body.cook {
   --label: #f4efe6;
   --secondary: #a89f8f;
   --rule: rgb(244 239 230 / 10%);
-  --wave: rgb(168 159 143 / 45%);
   --ink: #f4efe6;
   --on-ink: #12100d;
   --time: #f2b354;
   --time-bg: rgb(233 162 59 / 17%);
   --heat: #f47f69;
-  --heat-bg: rgb(232 99 79 / 20%);
-  --band: rgb(244 239 230 / 6.5%);
-  --band-edge: rgb(244 239 230 / 7%);
   --danger: #f47f69;
   --glass: rgb(244 239 230 / 8%);
   --glass-edge: rgb(244 239 230 / 12%);
@@ -1143,7 +1145,7 @@ body.cook .bar .middle {
   align-items: center;
   color: var(--secondary);
   display: flex;
-  gap: 10px;
+  gap: 20px;
   opacity: 0.6;
 }
 
@@ -1161,36 +1163,50 @@ body.cook .bar .middle {
   margin-top: 16px;
 }
 
-.now .divider .n {
-  font-size: 28px;
-  line-height: 30px;
+.now .task > .n {
+  flex-basis: 36px;
+  font-size: 26px;
+  line-height: 36px;
 }
 
-.now .sentence {
+.now .heading {
   font-size: 28px;
-  line-height: 40px;
-  margin-top: 16px;
+  line-height: 36px;
+}
+
+.now .heading .long {
+  font-size: 18px;
+}
+
+.now .task .text {
+  font-size: 23px;
+  line-height: 34px;
+  margin-top: 10px;
 }
 
 .now .uses {
-  gap: 6px;
-  margin-top: 18px;
-  padding-block: 12px 26px;
-}
-
-.now .uses li {
-  font-size: 21px;
-  gap: 14px;
+  font-size: 20px;
+  gap: 6px 16px;
+  grid-template-columns: minmax(76px, max-content) 1fr;
   line-height: 28px;
+  margin-top: 12px;
 }
 
-.now .uses .amount {
-  flex-basis: calc(33.3% - 7px);
+.now .uses.bare {
+  grid-template-columns: 1fr;
 }
 
-.now .sentence > .token {
-  border-radius: 9px;
-  padding: 2px 8px;
+.now .uses + .text {
+  margin-top: 14px;
+}
+
+/* Before the first step, on the cook screen: said, and smaller than what is done now. */
+.guide > .before {
+  margin-bottom: 12px;
+}
+
+.guide > .before > .n {
+  flex-basis: 36px;
 }
 
 .timer-start {
@@ -1244,20 +1260,21 @@ body.cook .bar .middle {
 }
 
 .later {
-  margin-top: 22px;
+  align-items: baseline;
+  display: flex;
+  margin-top: 18px;
   opacity: 0.45;
 }
 
-.later .divider .n {
-  font-size: 20px;
+.later > .n {
+  flex-basis: 36px;
 }
 
-.later .title {
-  -webkit-box-orient: vertical;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  margin-top: 10px;
-  overflow: hidden;
+.later .heading {
+  flex: 1;
+  font-size: 20px;
+  font-weight: 400;
+  min-width: 0;
 }
 
 /* Every step, down the side of a wide screen: where you are, what is done, what is
@@ -1353,19 +1370,39 @@ body.cook .bar .middle {
     display: none;
   }
 
-  .now .divider .n {
-    font-size: 32px;
-    line-height: 34px;
+  .now .task > .n,
+  .later > .n,
+  .guide > .before > .n {
+    flex-basis: 44px;
   }
 
-  .now .sentence {
+  .guide .done {
+    gap: 28px;
+  }
+
+  .now .task > .n {
+    font-size: 30px;
+    line-height: 44px;
+  }
+
+  .now .heading {
     font-size: 36px;
-    line-height: 50px;
+    line-height: 44px;
   }
 
-  .now .uses li {
-    font-size: 26px;
-    line-height: 36px;
+  .now .heading .long {
+    font-size: 22px;
+  }
+
+  .now .task .text {
+    font-size: 28px;
+    line-height: 42px;
+  }
+
+  .now .uses {
+    font-size: 24px;
+    grid-template-columns: minmax(96px, max-content) 1fr;
+    line-height: 34px;
   }
 
   body.cook .foot .primary {
@@ -1585,10 +1622,10 @@ body.cook .bar .middle {
   font-style: italic;
 }
 
-.step-sheet textarea.sentence {
+.step-sheet textarea.words {
   font-family: var(--serif);
-  font-size: 19px;
-  line-height: 28px;
+  font-size: 18px;
+  line-height: 27px;
   padding: 10px 12px;
 }
 
@@ -1606,6 +1643,15 @@ body.cook .bar .middle {
   flex: 0 0 38%;
 }
 
+/* A step's heading, and its time in the room a time needs. */
+.step-sheet .heading-pair > :last-child {
+  flex: 0 0 34%;
+}
+
+.step-sheet input.heading {
+  font-size: 18px;
+}
+
 .writer .row,
 .step-sheet .row {
   align-items: center;
@@ -1618,6 +1664,10 @@ body.cook .bar .middle {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.rows:empty {
+  display: none;
 }
 
 .step-sheet .row.ingredient .amount {
@@ -1653,7 +1703,8 @@ body.cook .bar .middle {
   padding: 0 14px 0 10px;
 }
 
-/* A small round button on a step's line or beside its words, reaching wider than it looks. */
+/* A small round button at the end of a step's heading, or beside a field, reaching wider
+   than it looks. */
 .tool {
   align-items: center;
   background: color-mix(in srgb, var(--label) 7%, transparent);
@@ -1678,30 +1729,11 @@ body.cook .bar .middle {
   width: 17px;
 }
 
-.tool.hollow {
-  background: none;
-  visibility: hidden;
-}
-
 .method.writing {
   gap: 18px;
 }
 
-.writing .said {
-  cursor: pointer;
-  padding-right: 44px;
-  position: relative;
-}
-
-/* The sentence starts 14px into its block, so its middle is 7px below the block's. */
-.writing .said .tool {
-  position: absolute;
-  right: 0;
-  top: calc(50% + 7px);
-  transform: translateY(-50%);
-}
-
-.writing .uses {
+.writing .task {
   cursor: pointer;
 }
 
@@ -1766,6 +1798,13 @@ body.cook .bar .middle {
   background: var(--label);
   box-shadow: none;
   color: var(--ground);
+}
+
+.plain.others {
+  color: var(--secondary);
+  font-size: 15px;
+  min-height: 32px;
+  padding: 0 8px;
 }
 
 .plain.danger {

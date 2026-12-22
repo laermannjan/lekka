@@ -1,4 +1,3 @@
-import { stepsOf, totalTime } from './recipe.js'
 import { search } from './search.js'
 import { element, picture } from './ui.js'
 import { t } from './i18n.js'
@@ -61,15 +60,10 @@ function row(entry, open, photo, why = null) {
   return link
 }
 
-/** `15 h 15 min · 10 Portionen`: what decides whether it is the one to cook today. */
+/** How much it makes, where it says so. */
 function about(card) {
   if (!card) return element('span', 'sub', t('This recipe does not read.'))
-  const total = totalTime(stepsOf(card))
-  return element('span', 'sub', undefined, [
-    total ? element('span', 'time', total) : null,
-    total && card.yields ? ' · ' : null,
-    card.yields,
-  ])
+  return card.yields ? element('span', 'sub', card.yields) : null
 }
 
 function title(entry) {

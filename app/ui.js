@@ -1,5 +1,5 @@
-import { scaleAmount, showAmount } from './amount.js'
-import { marks } from './recipe.js'
+import { much, readStep } from './recipe.js'
+import { marks } from './words.js'
 import { t } from './i18n.js'
 
 /**
@@ -132,82 +132,100 @@ export function menuItem(name, text, run, className = '') {
   return button
 }
 
-/** The wavy rule a step starts with: drawn long, and cut to whatever width it is given. */
-export function wave() {
-  const holder = element('span')
-  holder.innerHTML = `<svg class="wave" height="8" aria-hidden="true"><path d="M1 4q4 -3.5 8 0${'t8 0'.repeat(150)}"/></svg>`
-  return holder.firstChild
-}
-
 /**
- * What comes before the first step: when to start, the oven, the tin. Unnumbered, under a
- * rule that says so where a step's number would stand.
+ * A step as it reads: its number in the margin, its heading with how long it takes, what
+ * it takes, and what to do. `follow`, when given, is handed each amount as it is drawn,
+ * with what it shows, so it can be shown at another factor without drawing again. `tools`
+ * stand at the end of the heading.
  */
-export function before(preparations) {
-  return element('div', 'before', undefined, [
-    divider(t('before')),
-    ...preparations.map((prep) => element('p', 'sentence', undefined, said(marks(capital(prep.aside ? `${prep.text}, ${prep.aside}` : prep.text))))),
+export function task(step, factor, follow = null, tools = []) {
+  const { list, paragraphs } = readStep(step)
+  return element('div', 'task', undefined, [
+    element('span', 'n', String(step.n)),
+    element('div', 'does', undefined, [
+      element('div', 'head', undefined, [heading(step), ...tools]),
+      list.length ? uses(list, factor, follow) : null,
+      ...paragraphs.map((parts) => element('p', 'text', undefined, said(parts, factor, follow))),
+    ]),
   ])
 }
 
-function capital(text) {
-  return text.charAt(0).toLocaleUpperCase() + text.slice(1)
+/** `Sauerteig ansetzen (12–16 h)`: what a step is called, and how long all of it takes. */
+export function heading(step, tag = 'h2') {
+  return element(tag, 'heading', undefined, [
+    ...said(marks(step.title)),
+    step.time ? document.createTextNode(' ') : null,
+    step.time ? element('span', 'long', `(${dashed(step.time)})`) : null,
+  ])
 }
 
-/** Where a step starts: the wavy rule, its number set into the middle of it. */
-export function divider(n) {
-  return element('div', 'divider', undefined, [wave(), element('span', 'n', String(n)), wave()])
+/** What comes before the first step: when to start, the oven, the tin. It has no number. */
+export function before(preparations) {
+  return element('div', 'task before', undefined, [
+    element('span', 'n'),
+    element('div', 'does', undefined, [
+      element('h2', 'heading', t('Before')),
+      ...preparations.map((one) => element('p', 'text', undefined, said(marks(one)))),
+    ]),
+  ])
 }
 
 /**
- * The parts `phrase` reads a step out as, drawn: words in the serif, every number out of
- * it, a time or a heat as a token in its own colour, and an ingredient by its name, a
- * little heavier, pointing at its line underneath.
+ * The parts `readStep` reads a text as, drawn: words in the serif, every number out of it,
+ * a time or a heat in its own colour, and an amount at `factor`.
  */
-export function said(parts) {
+export function said(parts, factor = 1, follow = null) {
   return parts.map((part) => {
     if (part.kind === 'text') return document.createTextNode(part.text)
-    if (part.kind === 'use') return element('span', 'use', undefined, said(marks(part.name)))
-    return element('span', part.kind === 'number' ? 'num' : `token ${part.kind}`, part.text)
+    if (part.kind === 'amount') return amountOf(part.amount, 'much', factor, follow)
+    return element('span', part.kind === 'number' ? 'num' : `token ${part.kind}`, dashed(part.text))
   })
 }
 
-/**
- * What goes into a step, under its sentence, on a band of its own: how much against what,
- * at `factor`. `follow`, when given, is handed each amount as it is drawn, with what it
- * shows, so it can be shown at another factor without drawing again.
- */
+function amountOf(amount, className, factor, follow) {
+  const node = element('span', className, much(amount, factor))
+  if (amount) follow?.(node, amount)
+  return node
+}
+
+/** `12–16 h`: a range is set with a dash, however it was typed. */
+function dashed(text) {
+  return text.replace(/(\d)\s*-\s*(?=\d)/g, '$1–')
+}
+
+/** What goes into a step, when it is more than one thing: how much against what. */
 export function uses(ingredients, factor, follow = null) {
+  const bare = ingredients.every((one) => !one.amount)
   return element(
     'ul',
-    'uses',
+    bare ? 'uses bare' : 'uses',
     undefined,
-    ingredients.map((node) => {
-      const amount = element('span', 'amount', showAmount(scaleAmount(node.amount, factor)))
-      if (node.amount) follow?.(amount, node.amount)
-      return element('li', '', undefined, [amount, element('span', 'name', undefined, said(marks(node.name)))])
-    }),
+    ingredients.map((one) => element('li', '', undefined, [bare ? null : amountOf(one.amount, 'amount', factor, follow), named(one)])),
   )
+}
+
+/** An ingredient by its name, and quieter behind it the state it goes in as. */
+export function named({ name, state }) {
+  const node = element('span', 'name', undefined, said(marks(name)))
+  if (state) node.append(' ', element('span', 'quiet', undefined, said(marks(state))))
+  return node
 }
 
 /**
  * Every ingredient once, as `gather` adds them up: how much, right-aligned against what.
- * Here, and on the shopping list, an ingredient's aside is shown: what to buy, how to
- * prepare it. In a step it is not. `amountOf`, when given, draws a line's amount instead.
+ * `drawn`, when given, draws a line's amount instead.
  */
-export function overview(lines, factor, amountOf = null) {
+export function overview(lines, factor, drawn = null) {
   return element(
     'div',
     'overview',
     undefined,
-    lines.map((line) => {
-      const amount =
-        amountOf?.(line) ??
-        element('span', 'amount', line.amounts.map((each) => showAmount(scaleAmount(each, factor))).join(' + '))
-      const name = element('span', 'name', undefined, said(marks(line.name)))
-      if (line.aside) name.append(' ', element('span', 'quiet', line.aside))
-      return element('div', 'line', undefined, [amount, name])
-    }),
+    lines.map((line) =>
+      element('div', 'line', undefined, [
+        drawn?.(line) ?? element('span', 'amount', line.amounts.map((each) => much(each, factor)).join(' + ')),
+        named(line),
+      ]),
+    ),
   )
 }
 

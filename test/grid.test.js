@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 
 import { parseCard } from '../app/card.js'
-import { buildGrid } from '../app/grid.js'
+import { buildGrid, layOut } from '../app/grid.js'
 
 const PANCAKES = parseCard(`# Pfannkuchen
 
@@ -27,11 +27,11 @@ test('rows follow the leaves, in order', () => {
 
 test('a step spans its own leaves and sits in front of the merge', () => {
   const { cells } = buildGrid(PANCAKES)
-  const by = (verb) => cells.find((cell) => cell.node.verb === verb)
+  const by = (title) => cells.find((cell) => cell.node.title === title)
 
-  assert.deepEqual(pick(by('braten')), { column: 2, row: 0, rowSpan: 4 })
-  assert.deepEqual(pick(by('verrühren')), { column: 1, row: 0, rowSpan: 3 })
-  assert.deepEqual(pick(by('schmelzen')), { column: 1, row: 3, rowSpan: 1 })
+  assert.deepEqual(pick(by('Braten')), { column: 2, row: 0, rowSpan: 4 })
+  assert.deepEqual(pick(by('Verrühren')), { column: 1, row: 0, rowSpan: 3 })
+  assert.deepEqual(pick(by('Schmelzen')), { column: 1, row: 3, rowSpan: 1 })
 })
 
 test('a short strand is pushed right, leaving a free area in front of it', () => {
@@ -45,15 +45,15 @@ test('a short strand is pushed right, leaving a free area in front of it', () =>
   - Wasser: 1
 `),
   )
-  const cells = Object.fromEntries(grid.cells.map((cell) => [cell.node.verb, pick(cell)]))
+  const cells = Object.fromEntries(grid.cells.map((cell) => [cell.node.title, pick(cell)]))
   assert.deepEqual(cells, {
-    c: { column: 3, row: 0, rowSpan: 2 },
-    b: { column: 2, row: 0, rowSpan: 1 },
-    a: { column: 1, row: 0, rowSpan: 1 },
+    C: { column: 3, row: 0, rowSpan: 2 },
+    B: { column: 2, row: 0, rowSpan: 1 },
+    A: { column: 1, row: 0, rowSpan: 1 },
   })
   assert.deepEqual(
-    grid.frees.map(({ into, ...free }) => ({ ...free, into: into.node.verb })),
-    [{ row: 1, column: 1, rowSpan: 1, columnSpan: 2, into: 'c' }],
+    grid.frees.map(({ into, ...free }) => ({ ...free, into: into.node.title })),
+    [{ row: 1, column: 1, rowSpan: 1, columnSpan: 2, into: 'C' }],
   )
 })
 
@@ -72,88 +72,62 @@ test('a strand shorter than its sibling is pushed right, with its subtree', () =
       - Chips: 2
 `),
   )
-  const columns = Object.fromEntries(grid.cells.map((cell) => [cell.node.verb, cell.column]))
+  const columns = Object.fromEntries(grid.cells.map((cell) => [cell.node.title, cell.column]))
   assert.deepEqual(columns, {
-    smoke: 4,
-    refrigerate: 3,
-    rub: 2,
-    remove: 1,
-    heat: 3,
-    soak: 2,
+    Smoke: 4,
+    Refrigerate: 3,
+    Rub: 2,
+    Remove: 1,
+    Heat: 3,
+    Soak: 2,
   })
 })
 
-test('the band holds every preparation, over the column it comes before', () => {
-  const { band, cells, columns } = buildGrid(
-    parseCard(`# A
-* Kohle kaufen
-
-- glasieren
-  * Grill direkt heizen
-  - räuchern
-    * Grill indirekt heizen
-    - Rippen: 2
-  - Sauce: 1
-`),
-  )
-  assert.equal(columns, 2)
-
-  /*
-   * All three on one line, each over the column of the step it comes before. What the
-   * recipe itself says to do first goes over the ingredient block, which is column 0:
-   * it is the same thing said about the first step there is.
-   */
-  assert.deepEqual(
-    band.map((row) => row.map((entry) => [entry.node.text, entry.column])),
-    [[
-      ['Kohle kaufen', 0],
-      ['Grill indirekt heizen', 1],
-      ['Grill direkt heizen', 2],
-    ]],
-  )
-
-  // The column is never stored. A preparation stays a child of its step, and the step is
-  // what it moves with: inserting a step upstream moves every column after it, and the
-  // preparation is drawn over wherever its own step is standing then.
-  const prepsOf = (verb) =>
-    cells
-      .find((cell) => cell.node.verb === verb)
-      .node.children.filter((child) => child.kind === 'preparation')
-      .map((child) => child.text)
-
-  assert.deepEqual(prepsOf('glasieren'), ['Grill direkt heizen'])
-  assert.deepEqual(prepsOf('räuchern'), ['Grill indirekt heizen'])
+test('the band holds what comes before the first step, in its order', () => {
+  const { band } = buildGrid(parseCard('# A\n* Kohle kaufen\n* Grill heizen\n\n## Grillen\n- Rippen: 2\n'))
+  assert.deepEqual(band, ['Kohle kaufen', 'Grill heizen'])
 })
 
-test('two preparations on one step take two rows; on different steps, one', () => {
-  const one = buildGrid(
-    parseCard(`# A
+test('strands stand in the order their steps are done, what earlier steps made before what is added', () => {
+  const { rows, columns } = buildGrid(parseCard(`# A
 
-- backen
-  * Ofen vorheizen
-  * Blech einfetten
-  - Mehl: 250 g
-`),
-  )
-  assert.deepEqual(
-    one.band.map((row) => row.map((entry) => entry.node.text)),
-    [['Ofen vorheizen'], ['Blech einfetten']],
-  )
+## Sauerteig
+- Mehl
 
-  const two = buildGrid(
-    parseCard(`# A
+## Brühstück
+<
+- Schrot
 
-- backen
-  * Ofen vorheizen
-  - kneten
-    * Schüssel wiegen
-    - Mehl: 250 g
-`),
-  )
-  assert.deepEqual(
-    two.band.map((row) => row.map((entry) => entry.node.text)),
-    [['Schüssel wiegen', 'Ofen vorheizen']],
-  )
+## Teig
+< Sauerteig, Brühstück
+- Salz
+
+## Backen
+`))
+  assert.deepEqual(rows.map((row) => row.name), ['Mehl', 'Schrot', 'Salz'])
+  assert.equal(columns, 3)
+})
+
+test('a result that goes into two steps is a row of its own under the second', () => {
+  const { rows, cells } = buildGrid(parseCard(`# Biskuit
+
+## Eier trennen
+- Eier: 4
+
+## Teig rühren
+- Zucker: 100 g
+
+## Eischnee schlagen
+< Eier trennen
+
+## Unterheben
+`))
+  assert.deepEqual(rows.map((row) => [row.kind, row.name]), [['ingredient', 'Eier'], ['ingredient', 'Zucker'], ['result', 'Eier trennen']])
+  assert.deepEqual(pick(cells.find((cell) => cell.node.title === 'Eischnee schlagen')), { column: 2, row: 2, rowSpan: 1 })
+})
+
+test('a card with no steps is an empty table', () => {
+  assert.deepEqual(buildGrid(parseCard('# A\n')), { rows: [], cells: [], frees: [], band: [], columns: 0 })
 })
 
 test('a free area is split where the step beside it changes', () => {
@@ -170,24 +144,24 @@ test('a free area is split where the step beside it changes', () => {
 `),
   )
   assert.deepEqual(
-    frees.map(({ into, ...free }) => ({ ...free, into: into.node.verb })),
+    frees.map(({ into, ...free }) => ({ ...free, into: into.node.title })),
     [
-      { row: 1, column: 1, rowSpan: 1, columnSpan: 1, into: 'rub' },
-      { row: 2, column: 1, rowSpan: 1, columnSpan: 1, into: 'soak' },
+      { row: 1, column: 1, rowSpan: 1, columnSpan: 1, into: 'Rub' },
+      { row: 2, column: 1, rowSpan: 1, columnSpan: 1, into: 'Soak' },
     ],
   )
 })
 
 test('the invariants hold for the sample cards and for random trees', () => {
-  const cards = readdirSync('test/cards').map((name) =>
-    parseCard(readFileSync(`test/cards/${name}`, 'utf8')),
+  const grids = readdirSync('test/cards').map((name) =>
+    buildGrid(parseCard(readFileSync(`test/cards/${name}`, 'utf8'))),
   )
   for (let seed = 0; seed < 200; seed++) {
     const root = randomNode(random(seed), 0)
-    if (root.kind === 'step') cards.push({ root, preparations: [] })
+    if (root.kind === 'step') grids.push(layOut(root))
   }
 
-  for (const card of cards) checkInvariants(buildGrid(card))
+  for (const grid of grids) checkInvariants(grid)
 })
 
 function checkInvariants({ rows, cells, frees, columns }) {
@@ -221,9 +195,9 @@ function random(seed) {
 
 function randomNode(next, depth) {
   if (depth > 3 || next() < 0.35)
-    return { kind: 'ingredient', name: 'x', aside: null, amount: null }
+    return { kind: 'ingredient', name: 'x', state: null, amount: null }
   const children = []
   for (let count = 1 + Math.floor(next() * 3); count > 0; count--)
     children.push(randomNode(next, depth + 1))
-  return { kind: 'step', verb: 'v', aside: null, children }
+  return { kind: 'step', title: 'v', time: null, children }
 }
