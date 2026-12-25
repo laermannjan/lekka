@@ -1,18 +1,21 @@
 #!/bin/sh
 set -e
 
-PUID=${PUID:-1000}
-PGID=${PGID:-1000}
-DATA_DIR=${DATA_DIR:-/data}
-
-# Root only long enough to hand the data directory to the user the server runs
-# as. Started with --user, there is nothing to hand over and nothing to do.
+# Started as root, Lekka turns into the user who owns the recipe folder, or into PUID and PGID if they are
+# set. The folder is only handed over if it belongs to root, which is how Docker creates it. Files that are
+# already in it keep their owner. Started with --user, nothing of this applies.
 if [ "$(id -u)" = 0 ]; then
-  mkdir -p "$DATA_DIR"
-  if [ "$(stat -c %u "$DATA_DIR")" != "$PUID" ] || [ "$(stat -c %g "$DATA_DIR")" != "$PGID" ]; then
-    chown -R "$PUID:$PGID" "$DATA_DIR"
-  fi
-  exec su-exec "$PUID:$PGID" "$@"
+	mkdir -p "$RECIPES"
+	owner=$(stat -c %u "$RECIPES")
+	group=$(stat -c %g "$RECIPES")
+	if [ "$owner" = 0 ]; then
+		owner=1000 group=1000
+		chown "${PUID:-$owner}:${PGID:-$group}" "$RECIPES"
+	fi
+	user="${PUID:-$owner}:${PGID:-$group}"
+	su-exec "$user" test -w "$RECIPES" ||
+		echo "Lekka runs as $user, which may not write to $RECIPES. Recipes can only be read." >&2
+	exec su-exec "$user" "$@"
 fi
 
 exec "$@"

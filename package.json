@@ -1,13 +1,42 @@
 {
-  "name": "lekka",
-  "version": "0.1.0",
-  "description": "Recipe cards as tables, after Cooking for Engineers",
-  "license": "AGPL-3.0-or-later",
-  "type": "module",
-  "scripts": {
-    "serve": "node --watch server/main.js",
-    "test": "node --test",
-    "check": "node tools/check.mjs",
-    "show": "node tools/show.mjs"
-  }
+	"name": "lekka",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#lib/*": "./src/lib/*"
+	},
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"prepare": "svelte-kit sync || echo ''",
+		"format": "prettier --write .",
+		"check": "svelte-kit sync && svelte-check",
+		"test": "node --test 'src/**/*.test.ts'",
+		"test:app": "vite build && playwright test"
+	},
+	"devDependencies": {
+		"@cooklang/cooklang": "^0.24.1",
+		"@fontsource-variable/figtree": "^5.3.1",
+		"@playwright/test": "^1.66.1",
+		"@sveltejs/adapter-node": "^6.0.8",
+		"@sveltejs/kit": "^3.2.0",
+		"@sveltejs/vite-plugin-svelte": "^7.3.1",
+		"@types/node": "^26.6.12",
+		"@types/oidc-provider": "^9.16.1",
+		"jose": "^6.3.1",
+		"oidc-provider": "^9.16.3",
+		"openid-client": "^6.9.1",
+		"prettier": "^3.10.3",
+		"prettier-plugin-svelte": "^4.2.0",
+		"svelte": "^5.57.3",
+		"svelte-check": "^4.7.8",
+		"typescript": "^6.0.3",
+		"vite": "^8.3.8"
+	},
+	"license": "AGPL-3.0-or-later",
+	"description": "A shared cookbook for a household, kept as plain Cooklang files",
+	"engines": {
+		"node": ">=22.18"
+	}
 }

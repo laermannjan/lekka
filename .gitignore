@@ -1,5 +1,11 @@
 .DS_Store
-node_modules/
-data/
+.env
+.svelte-kit/
+.test/
+build/
 mise.local.toml
-app/_shot.*
+node_modules/
+test-results/
+/recipes/
+/deploy/.env
+/deploy/recipes/
