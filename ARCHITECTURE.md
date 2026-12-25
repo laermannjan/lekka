@@ -5,17 +5,17 @@ without a connection.
 
 ## Decisions
 
-| Question                            | Decision                                                | Because                                                                              |
-| ----------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| What is the original?               | One `.cook` file per recipe in a folder                 | It can be read, backed up and used by other programs, even without Lekka             |
-| Whose cookbook is it?               | One for all. Whoever is signed in may change everything | Rights are a lot of code. A folder per person can be added later                     |
-| How does one sign in?               | OpenID Connect. The name travels in a signed cookie     | No passwords, no invitations, nothing to store                                       |
-| What works offline?                 | Reading, converting, ticking off. Not changing recipes  | Merging two versions of a recipe would be the hardest part of the app                |
-| What if two people change a recipe? | The second one is warned                                | Nothing is lost silently, and one comparison is enough                               |
-| Who reads Cooklang?                 | The official parser, in the browser                     | It also says where in the text an amount stands, which is all it takes to change one |
-| What does a device remember?        | Ticks and "for 6", until 60 hours after the last look   | It is about one cooking. The recipe itself belongs to everybody                      |
-| Who owns the files?                 | Lekka runs as the owner of the folder                   | Other programs and people have to get at the files as well                           |
-| Why SvelteKit?                      | Amounts, ticks and settings show everywhere at once     | One project and one language for browser, server and offline copy                    |
+| Question                            | Decision                                                           | Because                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| What is the original?               | One `.cook` file per recipe in a folder                            | It can be read, backed up and used by other programs, even without Lekka             |
+| Whose cookbook is it?               | One for all. Whoever is in may change everything                   | Rights are a lot of code. A folder per person can be added later                     |
+| How does one sign in?               | OpenID Connect, or not at all. The name travels in a signed cookie | No passwords, no invitations, nothing to store. At home, no login may be enough      |
+| What works offline?                 | Reading, converting, ticking off. Not changing recipes             | Merging two versions of a recipe would be the hardest part of the app                |
+| What if two people change a recipe? | The second one is warned                                           | Nothing is lost silently, and one comparison is enough                               |
+| Who reads Cooklang?                 | The official parser, in the browser                                | It also says where in the text an amount stands, which is all it takes to change one |
+| What does a device remember?        | Ticks and "for 6", until 60 hours after the last look              | It is about one cooking. The recipe itself belongs to everybody                      |
+| Who owns the files?                 | Lekka runs as the owner of the folder                              | Other programs and people have to get at the files as well                           |
+| Why SvelteKit?                      | Amounts, ticks and settings show everywhere at once                | One project and one language for browser, server and offline copy                    |
 
 ## Where things are
 

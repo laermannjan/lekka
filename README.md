@@ -5,31 +5,33 @@ folder. Lekka shows them on a phone in the kitchen: with a shopping list that ad
 follow each other, steps to tick off, and all of it without a connection if need be. New recipes are written
 or pasted right there. The screens are in English and German.
 
-There is no database. Whoever is signed in may change everything.
+There is no database, and no rights to manage: whoever is in may change everything. A login is optional.
 
 - [GUIDE.md](GUIDE.md): how a recipe is written
 - [ARCHITECTURE.md](ARCHITECTURE.md): how Lekka is built, and why
 
 ## Running it
 
-Lekka is one container, `ghcr.io/laermannjan/lekka:latest`. It listens on port 8080, keeps the recipes in
-`/recipes`, and needs to know where people sign in:
-
-| Variable             |                                                                                                          |
-| -------------------- | -------------------------------------------------------------------------------------------------------- |
-| `OIDC_ISSUER`        | The address of the login provider. `none` lets everybody in who can reach Lekka                          |
-| `OIDC_CLIENT_ID`     | From the login provider                                                                                  |
-| `OIDC_CLIENT_SECRET` | From the login provider. Or `OIDC_CLIENT_SECRET_FILE`, the path of a file in the container that holds it |
+Lekka is one container. It listens on port 8080 and keeps the recipes in `/recipes`. Nothing else has to be set:
 
 ```
-docker run -d --name lekka -p 8380:8080 -v /path/to/recipes:/recipes \
-  -e OIDC_ISSUER=https://idp.example.ts.net -e OIDC_CLIENT_ID=… -e OIDC_CLIENT_SECRET=… \
-  ghcr.io/laermannjan/lekka:latest
+docker run -d --name lekka -p 8380:8080 -v /path/to/recipes:/recipes ghcr.io/laermannjan/lekka:latest
 ```
 
 `deploy/compose.yaml` does the same for Docker Compose.
 
 ### The login
+
+Without a login, **everybody who can reach Lekka can read, change and delete all recipes**. That may be fine at
+home or in a tailnet. To have people sign in, set these three:
+
+| Variable             |                                                                                                          |
+| -------------------- | -------------------------------------------------------------------------------------------------------- |
+| `OIDC_ISSUER`        | The address of the login provider, such as `https://idp.example.ts.net`                                  |
+| `OIDC_CLIENT_ID`     | From the login provider                                                                                  |
+| `OIDC_CLIENT_SECRET` | From the login provider. Or `OIDC_CLIENT_SECRET_FILE`, the path of a file in the container that holds it |
+
+If only some of them are set, Lekka does not start, so that a typo cannot leave it open.
 
 Any OpenID Connect provider will do, such as [tsidp](https://github.com/tailscale/tsidp), Pocket ID or
 Authelia. Add Lekka there, with `https://<address of Lekka>/sign-in/done` as the redirect address, and it
@@ -52,21 +54,20 @@ folder are not read.
 
 ### On Unraid
 
-Docker → Add Container, with the image as the repository. Add these with "Add another Path, Port, Variable":
+Docker → Add Container, with `ghcr.io/laermannjan/lekka:latest` as the repository. Add these with "Add another Path, Port, Variable", and the three variables of the login if you want one:
 
-|          | In the container | On Unraid                    |
-| -------- | ---------------- | ---------------------------- |
-| Path     | `/recipes`       | your folder with the recipes |
-| Path     | `/config`        | `/mnt/user/appdata/lekka`    |
-| Port     | `8080`           | any free one, such as `8380` |
-| Variable | the three above  |                              |
+|      | In the container | On Unraid                    |
+| ---- | ---------------- | ---------------------------- |
+| Path | `/recipes`       | your folder with the recipes |
+| Path | `/config`        | `/mnt/user/appdata/lekka`    |
+| Port | `8080`           | any free one, such as `8380` |
 
 With Unraid's own Tailscale integration, the container gets its https address as well:
 
 - **Use Tailscale**: on, with a hostname such as `lekka`
 - **Tailscale Serve**: Serve, and **Tailscale Serve Port**: `8080`
-- **Tailscale Userspace Networking**: Disabled. Otherwise Lekka cannot reach a provider in the tailnet, such
-  as tsidp.
+- **Tailscale Userspace Networking**: Disabled, if there is a login. Otherwise Lekka cannot reach a provider in
+  the tailnet, such as tsidp.
 
 Lekka itself does not use `/config`. Unraid keeps there who the container is in the tailnet, and does not start
 it without such a folder. It is also a good place for the secret: put it into a file `/mnt/user/appdata/lekka/secret`
@@ -78,9 +79,8 @@ Node 22.18 or newer.
 
 ```
 npm install
-cp .env.example .env
 cp -r tests/recipes recipes
-npm run dev          # without a login, on http://localhost:5173
+npm run dev          # on http://localhost:5173
 ```
 
 ```

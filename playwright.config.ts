@@ -31,6 +31,12 @@ export default defineConfig({
 				OIDC_CLIENT_ID: 'lekka',
 				OIDC_CLIENT_SECRET: 'secret'
 			}
+		},
+		{
+			// The same without a login
+			command: 'node build',
+			url: 'http://localhost:4183',
+			env: { PORT: '4183', RECIPES: '.test' }
 		}
 	]
 });

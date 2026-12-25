@@ -8,6 +8,15 @@ export interface Client {
 	secret: string;
 }
 
+/** False if no login is set up at all. Half a login is a mistake, and must not leave the door open. */
+export function hasLogin({ issuer, id, secret }: Client): boolean {
+	const values = { OIDC_ISSUER: issuer, OIDC_CLIENT_ID: id, OIDC_CLIENT_SECRET: secret };
+	const missing = Object.entries(values).flatMap(([name, value]) => (value ? [] : name));
+	if (missing.length === 3) return false;
+	if (missing.length) throw new Error(`The login is only half set up. Missing: ${missing.join(', ')}`);
+	return true;
+}
+
 /**
  * Signing in through an OpenID Connect provider, such as tsidp, Pocket ID or Authelia.
  *

@@ -6,7 +6,7 @@ export const variables = defineEnvVars({
 		schema: (value) => value || 'recipes'
 	},
 	OIDC_ISSUER: {
-		description: 'The address of the login provider, or "none" to let everybody in',
+		description: 'The address of the login provider. Without a login, everybody is let in',
 		schema: (value) => value ?? ''
 	},
 	OIDC_CLIENT_ID: { schema: (value) => value ?? '' },

@@ -10,8 +10,9 @@ services:
     security_opt: [no-new-privileges:true]
     tmpfs: [/tmp]
     environment:
-      # With tsidp something like https://idp.example.ts.net. "none" lets everybody in who can reach Lekka.
-      OIDC_ISSUER: ${OIDC_ISSUER:?}
+      # The login, if there is one. Without it, everybody who can reach Lekka can change all recipes.
+      # With tsidp, the issuer is something like https://idp.example.ts.net
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       # Or OIDC_CLIENT_SECRET_FILE, the path of a mounted file that holds it
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}

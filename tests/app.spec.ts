@@ -54,6 +54,19 @@ test('without signing in, nobody sees or changes a recipe', async ({ playwright,
 	expect(load('Erdkruste')).toBe(before);
 });
 
+test('where no login is set up, everybody is in', async ({ page }) => {
+	await page.goto('http://localhost:4183/recipe/Pfannkuchen');
+	await press(page, /Milch, 250/);
+	await page.getByRole('textbox', { name: 'Amount' }).fill('300');
+	await press(page, 'Change only Milch');
+	await amount(page, 'Milch', '300 ml');
+	expect(load('Pfannkuchen')).toContain('@Milch{300%ml}');
+
+	await page.goto('http://localhost:4183/settings');
+	await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Sign out' })).toBeHidden();
+});
+
 test('from signing in to cooking without a connection', async ({ page, context }) => {
 	await signIn(page, '/recipe/Erdkruste');
 	await expect(
