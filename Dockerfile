@@ -12,6 +12,8 @@ COPY entrypoint.sh package.json ./
 COPY --from=build /src/build ./build
 
 ENV RECIPES=/recipes PORT=8080
+# Lekka learns its own address from whatever puts https in front of it, such as Tailscale
+ENV PROTOCOL_HEADER=x-forwarded-proto HOST_HEADER=x-forwarded-host
 VOLUME /recipes
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1

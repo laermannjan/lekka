@@ -4,7 +4,12 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
 	testDir: 'tests',
 	workers: 1,
-	use: { baseURL: 'http://localhost:4180', locale: 'en-GB' },
+	use: {
+		baseURL: 'http://localhost:4180',
+		locale: 'en-GB',
+		// What Tailscale and other proxies add. Lekka knows its address from nothing else.
+		extraHTTPHeaders: { 'x-forwarded-proto': 'http', 'x-forwarded-host': 'localhost:4180' }
+	},
 	projects: [
 		{
 			name: 'android',
@@ -19,8 +24,8 @@ export default defineConfig({
 			url: 'http://localhost:4182',
 			env: {
 				PORT: '4182',
-				// Where the browser finds it, by way of tests/network.ts
-				ORIGIN: 'http://localhost:4180',
+				PROTOCOL_HEADER: 'x-forwarded-proto',
+				HOST_HEADER: 'x-forwarded-host',
 				RECIPES: '.test',
 				OIDC_ISSUER: 'http://localhost:4181',
 				OIDC_CLIENT_ID: 'lekka',
