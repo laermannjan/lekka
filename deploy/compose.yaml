@@ -10,22 +10,18 @@ services:
     security_opt: [no-new-privileges:true]
     tmpfs: [/tmp]
     environment:
-      PORT: 8080
-      DATA_DIR: /data
-      # Who the server runs as, and who owns the cards. Your own `id -u` and
-      # `id -g` if you mount a directory of your own; otherwise leave them.
+      # The address in the browser. It has to be https, or signing in will not last.
+      ORIGIN: ${ORIGIN:?}
+      # With tsidp something like https://idp.example.ts.net. "none" lets everybody in who can reach Lekka.
+      OIDC_ISSUER: ${OIDC_ISSUER:?}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      # Or OIDC_CLIENT_SECRET_FILE, the path of a mounted file that holds it
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      # Who owns the recipe files. Your own `id -u` and `id -g`, if they are not 1000.
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
-      # CREATE_TOKEN: set this to keep anyone on the network from adding cards
-      # TTL_DAYS: set this to delete cards nobody has opened for that long
-      # MAX_CREATES_PER_HOUR, MAX_TRIES_PER_MINUTE, MAX_COLLECTION_ROWS, TRUST_PROXY:
-      # limits for a public address. On a network you trust, leave them unset.
     ports:
-      - "8380:8080"
+      - '8380:8080'
     volumes:
-      - lekka-data:/data
-      # Or keep the cards in a directory of your own:
-      # - ./data:/data
-
-volumes:
-  lekka-data:
+      # The .cook files and their pictures
+      - ./recipes:/recipes

@@ -1,0 +1,160 @@
+/**
+ * What the screens say: German on a phone that is set to German, English otherwise. A recipe is
+ * always shown in its own words.
+ *
+ * The English text is the key. TypeScript refuses a text that has no German here.
+ */
+const GERMAN = {
+	// The list
+	Recipes: 'Rezepte',
+	Settings: 'Einstellungen',
+	'Search or paste a recipe': 'Suchen oder Rezept einfügen',
+	'New recipe': 'Neues Rezept',
+	'with {food}': 'mit {food}',
+	'{done} of {all} steps done': '{done} von {all} Schritten erledigt',
+	'Write “{title}”': '„{title}“ neu schreiben',
+
+	// A recipe
+	serving: 'Portion',
+	servings: 'Portionen',
+	'More about this recipe': 'Mehr zu diesem Rezept',
+	Amount: 'Menge',
+	'Amount up to': 'Menge bis',
+	Less: 'Weniger',
+	More: 'Mehr',
+	Reset: 'Zurücksetzen',
+	'Save as standard': 'Als Standard speichern',
+	'Now written for {yield}': 'Jetzt für {yield} geschrieben',
+	Ingredients: 'Zutaten',
+	'Change amount: {food}, {amount}': 'Menge ändern: {food}, {amount}',
+	'Step {number}': 'Schritt {number}',
+	optional: 'optional',
+	'Also needed': 'Außerdem',
+	Preparation: 'Zubereitung',
+	'Full text': 'Ganzer Text',
+	'In short': 'Kurzfassung',
+	'After {author}': 'Nach {author}',
+	Source: 'Quelle',
+	'Clear ticks': 'Haken entfernen',
+	'Ticks cleared': 'Haken entfernt',
+
+	// Changing amounts
+	Unit: 'Einheit',
+	'no unit': 'ohne Einheit',
+	'from – to': 'von – bis',
+	tsp: 'TL',
+	tbsp: 'EL',
+	pinch: 'Prise',
+	bunch: 'Bund',
+	cloves: 'Zehen',
+	can: 'Dose',
+	'Convert the whole recipe': 'Ganzes Rezept umrechnen',
+	'Convert the amounts': 'Mengen umrechnen',
+	'All ingredients follow.': 'Alle Zutaten passen sich an.',
+	'Makes {yield}.': 'Ergibt {yield}.',
+	'Please enter a number above 0.': 'Bitte eine Zahl größer als 0.',
+	'This amount is fixed and stays as it is.': 'Diese Menge ist fest und ändert sich beim Umrechnen nicht.',
+	'{from} cannot be converted to {to}.': '{from} lässt sich nicht in {to} umrechnen.',
+	'Change only {food}': 'Nur {food} ändern',
+	'{food} changed': '{food} geändert',
+	'Saved in the recipe.': 'Wird im Rezept gespeichert.',
+	'Saved in the recipe, shared out between steps {steps}.':
+		'Wird im Rezept gespeichert, anteilig in den Schritten {steps}.',
+	'Change only the number': 'Nur die Zahl ändern',
+	'The amounts stay and are then for {yield}. Saved in the recipe.':
+		'Die Mengen bleiben und gelten dann für {yield}. Wird im Rezept gespeichert.',
+
+	// The menu of a recipe
+	Edit: 'Bearbeiten',
+	Appearance: 'Darstellung',
+	'Copy recipe text': 'Rezepttext kopieren',
+	'Recipe text copied': 'Rezepttext kopiert',
+	Delete: 'Löschen',
+	'{title} deleted': '{title} gelöscht',
+
+	// Writing
+	Cancel: 'Abbrechen',
+	Save: 'Speichern',
+	Saved: 'Gespeichert',
+	Undo: 'Rückgängig',
+	'Recipe as text': 'Rezept als Text',
+	Insert: 'Einfügen',
+	Step: 'Schritt',
+	Ingredient: 'Zutat',
+	Tool: 'Gerät',
+	Time: 'Zeit',
+	Note: 'Notiz',
+	'First step': 'Erster Schritt',
+	'{steps} steps, {foods} ingredients, {tools} tools': '{steps} Schritte, {foods} Zutaten, {tools} Geräte',
+	'Changes dropped': 'Änderungen verworfen',
+	'Not saved. Is there a connection? The text stays on this device.':
+		'Nicht gespeichert. Gibt es eine Verbindung? Der Text bleibt auf diesem Gerät.',
+	'“{name}” already exists. Please choose another title.':
+		'„{name}“ gibt es schon. Gib dem Rezept einen anderen Titel.',
+	'This recipe was deleted in the meantime. Save again to bring it back.':
+		'Das Rezept wurde inzwischen gelöscht. Noch einmal speichern legt es neu an.',
+	'Not changed. Either there is no connection, or somebody has just changed the recipe.':
+		'Nicht geändert. Entweder fehlt die Verbindung, oder jemand hat das Rezept gerade geändert.',
+	'Somebody else has changed this recipe in the meantime.':
+		'Jemand anderes hat dieses Rezept inzwischen geändert.',
+	'See the other version': 'Die andere Fassung ansehen',
+	'Keep my version': 'Bei meiner Fassung bleiben',
+	'Take the other version': 'Die andere Fassung nehmen',
+
+	// What to look at while writing
+	'This text cannot be read. Is there an @ or # without a name?':
+		'Der Text lässt sich nicht lesen. Steht irgendwo ein @ oder # ohne Namen?',
+	'There is no title: “title: …” at the top, between the dashes.':
+		'Es fehlt ein Titel: „title: …“ oben zwischen den Strichen.',
+	'There is no step yet.': 'Es gibt noch keinen Schritt.',
+	'“{step}” has several times. Two steps would be better.':
+		'„{step}“ hat mehrere Zeiten. Besser zwei Schritte.',
+	'“{step}”: {food} needs a point instead of the comma, or its amount will not be converted.':
+		'„{step}“: {food} braucht einen Punkt statt des Kommas, sonst wird die Menge nicht umgerechnet.',
+
+	// Settings
+	'Amounts in the text': 'Mengen im Text',
+	'In brackets': 'Klammer',
+	'After the name': 'Danach',
+	'As a list': 'Liste',
+	Highlighting: 'Hervorhebung',
+	Boxes: 'Kästchen',
+	'Colour only': 'Nur Farbe',
+	'Bold only': 'Nur fett',
+	'Size of the steps': 'Schrift in den Schritten',
+	Small: 'Klein',
+	Normal: 'Normal',
+	Large: 'Groß',
+	'Open recipes as': 'Rezepte öffnen als',
+	'Light or dark': 'Hell oder dunkel',
+	Automatic: 'Automatisch',
+	Light: 'Hell',
+	Dark: 'Dunkel',
+	'Applies to all recipes on this device. The recipes themselves do not change.':
+		'Gilt für alle Rezepte auf diesem Gerät. Die Rezepte selbst ändern sich nicht.',
+	'== Mix the starter ==\n\nStir @sourdough{50%g} and @water{285%g}(about 50 °C) in a #bowl{}. Cover and leave for ~{12%h}.':
+		'== Vorteig ansetzen ==\n\n@Anstellgut{50%g} und @Wasser{285%g}(ca. 50 °C) in einer #Schüssel{} verrühren. Zugedeckt ~{12%h} gären lassen.',
+	'Back to standard': 'Auf Standard zurücksetzen',
+	'Signed in as {person}': 'Angemeldet als {person}',
+	'Sign out': 'Abmelden',
+	Back: 'Zurück',
+
+	// When something is wrong
+	'No connection. Recipes as of {when}.': 'Keine Verbindung. Rezepte vom {when}.',
+	'Lekka cannot be reached right now.': 'Lekka ist gerade nicht zu erreichen.',
+	'Lekka has a problem and cannot load the recipes.':
+		'Lekka hat gerade ein Problem und kann die Rezepte nicht laden.',
+	'This recipe does not exist (any more).': 'Dieses Rezept gibt es nicht (mehr).',
+	'To the recipes': 'Zu den Rezepten'
+};
+
+export type Text = keyof typeof GERMAN;
+
+/** Always English outside of a browser, whatever the machine is set to */
+export const language = globalThis.document && navigator.language.startsWith('de') ? 'de' : 'en';
+
+/** `{name}` in a text is filled from `values`. */
+export function t(text: Text, values: Record<string, string | number> = {}): string {
+	const said = language === 'de' ? GERMAN[text] : text;
+	return said.replace(/\{(\w+)\}/g, (_, name) => String(values[name]));
+}
