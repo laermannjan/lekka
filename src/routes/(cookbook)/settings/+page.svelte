@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { t } from '#lib/language.ts';
+	import { tell } from '#lib/notice.svelte.ts';
 	import { read } from '#lib/recipe.ts';
 	import { OPTIONS, settings, STANDARD, type Settings } from '#lib/settings.svelte.ts';
 	import Step from '#lib/Step.svelte';
@@ -16,9 +17,14 @@
 	const changed = $derived(names.some((name) => settings.current[name] !== STANDARD[name]));
 
 	async function leave() {
-		await fetch('/sign-out', { method: 'POST' });
-		for (const name of await caches.keys()) await caches.delete(name);
-		location.href = '/';
+		try {
+			await fetch('/sign-out', { method: 'POST' });
+		} catch {
+			return tell(t('Not signed out. Is there a connection?'));
+		}
+		// The app itself may stay, the recipes may not
+		await globalThis.caches?.delete('copies');
+		location.href = '/sign-out';
 	}
 </script>
 

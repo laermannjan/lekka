@@ -33,9 +33,11 @@
 	onclick={({ target }) => target === dialog && dialog.close()}
 	{onclose}
 >
-	<!-- svelte-ignore a11y_autofocus (otherwise the first field would open the keyboard) -->
-	<h2 tabindex="-1" autofocus>{title}</h2>
-	{@render children()}
+	<div>
+		<!-- svelte-ignore a11y_autofocus (otherwise the first field would open the keyboard) -->
+		<h2 tabindex="-1" autofocus>{title}</h2>
+		{@render children()}
+	</div>
 </dialog>
 
 <style>
@@ -46,12 +48,16 @@
 		max-width: 520px;
 		max-height: 92vh;
 		margin: 0 auto;
-		padding: 22px 20px calc(22px + env(safe-area-inset-bottom, 0px));
+		padding: 0;
 		overflow: auto;
 		border: 0;
 		border-radius: 18px 18px 0 0;
 		background: var(--bg);
 		color: var(--ink);
+	}
+	/* Not on the dialog itself, because a tap on that is taken for one beside it */
+	div {
+		padding: 22px 20px calc(22px + env(safe-area-inset-bottom, 0px));
 	}
 	dialog::backdrop {
 		background: rgb(0 0 0 / 0.42);

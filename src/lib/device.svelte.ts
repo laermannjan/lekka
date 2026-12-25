@@ -5,9 +5,11 @@ export class Remembered<T> {
 	readonly #key: string;
 	#value: T = $state.raw()!;
 
-	constructor(key: string, fallback: T) {
+	/** After `lifetime` milliseconds without a new value, it is back to the fallback. */
+	constructor(key: string, fallback: T, lifetime = Infinity) {
 		this.#key = key;
-		this.#value = stored(key) ?? fallback;
+		const kept = stored(key);
+		this.#value = kept && Date.now() - kept.since < lifetime ? kept.value : fallback;
 	}
 
 	get current(): T {
@@ -17,7 +19,16 @@ export class Remembered<T> {
 	/** Takes a new value as a whole. Changing something inside the old one goes unnoticed. */
 	set current(value: T) {
 		this.#value = value;
-		localStorage.setItem(this.#key, JSON.stringify(value));
+		try {
+			localStorage.setItem(this.#key, JSON.stringify({ value, since: Date.now() }));
+		} catch {
+			// The storage is full or switched off. It still holds until the app is closed.
+		}
+	}
+
+	/** Starts the lifetime again. */
+	renew() {
+		this.current = this.#value;
 	}
 }
 
@@ -34,14 +45,18 @@ export const opened = new Remembered<Record<string, number>>('opened', {});
 
 /** What somebody did with a recipe so far */
 export interface Progress {
-	factor: number;
+	/** How much to cook, null for as much as the recipe is written for */
+	servings: number | null;
 	/** The keys of the foods and steps that are ticked off */
 	foods: string[];
 	steps: string[];
 }
 
+/** Two and a half days are enough for a bread that takes a weekend, and next time starts afresh. */
+const COOKING = 60 * 60 * 60 * 1000;
+
 export function progressOf(name: string): Remembered<Progress> {
-	return new Remembered(`progress/${name}`, { factor: 1, foods: [], steps: [] });
+	return new Remembered(`progress/${name}`, { servings: null, foods: [], steps: [] }, COOKING);
 }
 
 /** A recipe that was being written, and the one it started from. That is null for a new recipe. */

@@ -41,28 +41,60 @@ export function convert({ low, high, unit: from }: Amount, to: string): Amount |
 
 /** Rounds to what one could measure in a kitchen. */
 export function tidy({ low, high, unit }: Amount): Amount {
-	const round = (value: number) => {
-		const parts = !METRIC.includes(unit) ? 100 : value >= 20 ? 1 : value >= 2 ? 2 : 10;
-		return Math.round(value * parts) / parts;
-	};
-	return { low: round(low), high: round(high), unit };
+	return { low: round(low, unit), high: round(high, unit), unit };
 }
 
-/** Shares an amount out in the proportions of `parts`. The shares add up to exactly that amount. */
+function round(value: number, unit: string): number {
+	let parts = 100;
+	if (unit === 'kg' || unit === 'l') parts = 1000;
+	else if (METRIC.includes(unit)) parts = value >= 20 ? 1 : value >= 2 ? 2 : 10;
+	return Math.round(value * parts) / parts;
+}
+
+/**
+ * Shares an amount out between steps that have used `parts` of it so far. The shares add up to exactly
+ * that amount.
+ *
+ * As long as a range such as "40–60 g" can take up the difference, it does, and every other step keeps
+ * its amount. Beyond that, all of them grow or shrink alike.
+ */
 export function share(amount: Amount, parts: Amount[]): Amount[] {
+	const { unit } = parts[0];
+	const wanted = convert(amount, unit) ?? amount;
 	const whole = parts.reduce(add);
-	let { low, high } = amount;
-	return parts.map((part, index) => {
-		const exact = {
-			low: (amount.low * part.low) / whole.low,
-			high: (amount.high * part.high) / whole.high,
-			unit: amount.unit
-		};
-		const own = index < parts.length - 1 ? tidy(exact) : { ...exact, low, high };
-		low -= own.low;
-		high -= own.high;
-		return own;
+	const exact = (sum: number) =>
+		parts.map(({ low, high }) => {
+			if (sum < whole.low) return (sum * low) / whole.low;
+			if (sum > whole.high) return sum * (high / whole.high || 0);
+			return low + (high - low) * ((sum - whole.low) / (whole.high - whole.low) || 0);
+		});
+
+	const from = exact(wanted.low);
+	const lows = settle(
+		parts.map(({ low }) => low),
+		from,
+		wanted.low,
+		unit
+	);
+	// Rounding both ends on their own could turn a narrow range around
+	const more = settle(
+		parts.map(() => 0),
+		exact(wanted.high).map((high, index) => high - from[index]),
+		wanted.high - wanted.low,
+		unit
+	);
+	return parts.map((_, index) => {
+		const own = { low: lows[index], high: lows[index] + more[index], unit };
+		return convert(own, amount.unit) ?? { ...own, unit: amount.unit };
 	});
+}
+
+/** Rounds what changes. What is then missing from `sum` goes to where the most changes. */
+function settle(before: number[], after: number[], sum: number, unit: string): number[] {
+	const changes = after.map((value, index) => Math.abs(value - before[index]));
+	const rounded = after.map((value, index) => (changes[index] ? round(value, unit) : value));
+	rounded[changes.indexOf(Math.max(...changes))] += sum - rounded.reduce((a, b) => a + b);
+	return rounded;
 }
 
 export function show(amount: Amount): string {
@@ -78,7 +110,7 @@ export function showPortions(count: number, [one, many]: [string, string]): stri
 }
 
 export function showNumber(value: number): string {
-	const text = String(Math.round(value * 100) / 100);
+	const text = String(Math.round(value * 1000) / 1000);
 	return language === 'de' ? text.replace('.', ',') : text;
 }
 

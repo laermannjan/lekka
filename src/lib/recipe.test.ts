@@ -73,9 +73,77 @@ test('different units of the same food stay apart', () => {
 	);
 });
 
-test('kitchen amounts read like in a cookbook', () => {
-	const amounts = '@a{0.25%TL} @b{1.5%EL} @c{0.33} @d{2} @e{0.05%TL} @f{1.25%kg} @g{333.3%g}';
-	assert.deepEqual(Object.values(shown(amounts)), ['¼ TL', '1½ EL', '⅓', '2', '< ⅛ TL', '1.3 kg', '333 g']);
+test('amounts read like in a cookbook, at any size', () => {
+	const cases: [written: string, once: string, twice: string][] = [
+		['1/2%TL', '½ TL', '1 TL'],
+		['0.25%TL', '¼ TL', '½ TL'],
+		['1 1/2%EL', '1½ EL', '3 EL'],
+		['1/4-1/2%TL', '¼–½ TL', '½–1 TL'],
+		['0.33', '⅓', '⅔'],
+		['3', '3', '6'],
+		['0.05%TL', '< ⅛ TL', '⅛ TL'],
+		['0.25%l', '0.25 l', '0.5 l'],
+		['1/8%l', '0.125 l', '0.25 l'],
+		['2.2%kg', '2.2 kg', '4.4 kg'],
+		['333.3%g', '333 g', '667 g'],
+		['7.3%g', '7.5 g', '14.5 g'],
+		['40-60%g', '40–60 g', '80–120 g'],
+		['=1', '1', '1'],
+		['etwas', '', '']
+	];
+	for (const [written, once, twice] of cases) {
+		assert.deepEqual([shown(`@x{${written}}`).x, shown(`@x{${written}}`, 2).x], [once, twice], written);
+	}
+	const { parts } = read('~{1 1/2%h}').steps[0];
+	assert.deepEqual(parts, [{ kind: 'timer', text: '1½\u00a0h' }]);
+});
+
+test('a recipe by somebody who does not know Lekka', () => {
+	const recipe = read(readFileSync('tests/foreign/Bean stew.cook', 'utf8'));
+	assert.equal(recipe.servings, 6);
+	assert.deepEqual(
+		recipe.steps.map(({ title }) => title),
+		['Beans', 'Stew']
+	);
+	assert.deepEqual(
+		recipe.foods.map(({ name, total }) =>
+			`${name} ${total ? show(total).replace('\u00a0', ' ') : ''}`.trim()
+		),
+		[
+			'dried beans 1.2 kg',
+			'water 2.75 l',
+			'bicarbonate of soda ½ tsp',
+			'vegetable stock 0.125 l',
+			'onions 2–3',
+			'garlic 1½ cloves',
+			'olive oil',
+			'flour 1½ tbsp',
+			'water 850–1000 ml',
+			'salt',
+			'bay leaf 1'
+		]
+	);
+});
+
+test('the servings are read from whatever stands there', () => {
+	const servings = (line: string) => {
+		const { servings, uncounted } = read(`---\n${line}\n---\nA`);
+		return uncounted ? null : servings;
+	};
+	assert.equal(servings('servings: für 4 Personen'), 4);
+	assert.equal(servings('servings: 4-6'), 4);
+	assert.equal(servings('servings: 1.5'), 1.5);
+	assert.equal(servings('serves: 3'), 3);
+	assert.equal(servings('servings: ein Blech'), null);
+	assert.equal(servings('title: X'), null);
+});
+
+test('a tick stays with its step, even if another one is added before it', () => {
+	const key = (text: string, number: number) => read(text).steps[number - 1].key;
+	const before = '== Backen ==\n\nA\n\n== Ruhen ==\n\nB\n\n== Backen ==\n\nC';
+	const after = `== Vorheizen ==\n\nNeu\n\n${before}`;
+	for (const number of [1, 2, 3]) assert.equal(key(after, number + 1), key(before, number));
+	assert.notEqual(key(before, 1), key(before, 3));
 });
 
 test('one heading is one step, and notes without a step get no number', () => {
@@ -109,9 +177,13 @@ test('the example recipes are fine, and typical mistakes are named', () => {
 	for (const name of ['Erdkruste', 'Kartoffelsuppe', 'Roggenquarkbrot', 'Gefüllte Paprika', 'Pfannkuchen']) {
 		assert.deepEqual(check(read(file(name))), [], name);
 	}
-	assert.equal(check(read('')).length, 2);
-	assert.match(check(read('---\ntitle: X\n---\n@Mehl{1,5%kg}'))[0], /a point instead of the comma/);
-	assert.match(check(read('---\ntitle: X\n---\n~{5%min} braten, ~{10%min} ruhen.'))[0], /several times/);
+	const problems = (text: string) => check(read(`---\ntitle: X\nservings: 1\n---\n${text}`));
+	assert.equal(check(read('')).length, 3);
+	assert.match(problems('~{5%min} braten, ~{10%min} ruhen.')[0], /several times/);
+	for (const amount of ['1,5%kg', '200g', '½%TL']) {
+		assert.match(problems(`@Mehl{${amount}}`)[0], /Mehl will not be converted/, amount);
+	}
+	assert.deepEqual(problems('@Salz{etwas} in @Wasser{}(50 °C) lösen.'), []);
 });
 
 test('temperatures and durations stand out in running text', () => {

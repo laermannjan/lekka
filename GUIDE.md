@@ -29,7 +29,7 @@ Bring @stock{1%l} to the boil in a #large pot{}. Add the vegetables and simmer f
   its own.
 - **The name says what one buys or fetches**: `@ground almonds{100%g}`, `#loaf tin (30 cm){}`.
 - **Braces say how much**: `{200%g}`, `{40-60%g}`, `{=1}` for an amount that stays the same however much one
-  cooks. Decimals take a point. `1,5` is not converted.
+  cooks. `{1.5%kg}` and `{1/2%tsp}` are fine, `{1,5%kg}` and `{200g}` are taken for words and not converted.
 - **Brackets say in what state it is used**: `@butter{50%g}(soft)`, `#oven{}(190 °C)`.
 - **A timer is for something that has to be done afterwards.** Other durations are plain text.
 - **Each food is marked where one first picks it up**, and again only if more of it is added. Everything

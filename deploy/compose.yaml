@@ -17,9 +17,9 @@ services:
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       # Or OIDC_CLIENT_SECRET_FILE, the path of a mounted file that holds it
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
-      # Who owns the recipe files. Your own `id -u` and `id -g`, if they are not 1000.
-      PUID: ${PUID:-1000}
-      PGID: ${PGID:-1000}
+      # Lekka runs as whoever owns the recipe folder. Set these only if it should be somebody else.
+      PUID: ${PUID:-}
+      PGID: ${PGID:-}
     ports:
       - '8380:8080'
     volumes:

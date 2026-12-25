@@ -12,6 +12,7 @@ const GERMAN = {
 	'New recipe': 'Neues Rezept',
 	'with {food}': 'mit {food}',
 	'{done} of {all} steps done': '{done} von {all} Schritten erledigt',
+	'The unfinished recipe was replaced': 'Das angefangene Rezept wurde ersetzt',
 	'Write “{title}”': '„{title}“ neu schreiben',
 
 	// A recipe
@@ -95,6 +96,7 @@ const GERMAN = {
 		'Das Rezept wurde inzwischen gelöscht. Noch einmal speichern legt es neu an.',
 	'Not changed. Either there is no connection, or somebody has just changed the recipe.':
 		'Nicht geändert. Entweder fehlt die Verbindung, oder jemand hat das Rezept gerade geändert.',
+	'Not taken back yet. Is there a connection?': 'Noch nicht rückgängig. Gibt es eine Verbindung?',
 	'Somebody else has changed this recipe in the meantime.':
 		'Jemand anderes hat dieses Rezept inzwischen geändert.',
 	'See the other version': 'Die andere Fassung ansehen',
@@ -106,11 +108,13 @@ const GERMAN = {
 		'Der Text lässt sich nicht lesen. Steht irgendwo ein @ oder # ohne Namen?',
 	'There is no title: “title: …” at the top, between the dashes.':
 		'Es fehlt ein Titel: „title: …“ oben zwischen den Strichen.',
+	'There is no number of servings: “servings: 4” at the top.':
+		'Es fehlt, wie viel das Rezept ergibt: „servings: 4“ oben.',
 	'There is no step yet.': 'Es gibt noch keinen Schritt.',
 	'“{step}” has several times. Two steps would be better.':
 		'„{step}“ hat mehrere Zeiten. Besser zwei Schritte.',
-	'“{step}”: {food} needs a point instead of the comma, or its amount will not be converted.':
-		'„{step}“: {food} braucht einen Punkt statt des Kommas, sonst wird die Menge nicht umgerechnet.',
+	'“{step}”: the amount of {food} will not be converted. It has to look like {200%g} or {1.5%kg}.':
+		'„{step}“: Die Menge von {food} wird so nicht umgerechnet. Sie muss aussehen wie {200%g} oder {1.5%kg}.',
 
 	// Settings
 	'Amounts in the text': 'Mengen im Text',
@@ -137,9 +141,13 @@ const GERMAN = {
 	'Back to standard': 'Auf Standard zurücksetzen',
 	'Signed in as {person}': 'Angemeldet als {person}',
 	'Sign out': 'Abmelden',
+	'Signed out': 'Abgemeldet',
+	'Sign in again': 'Wieder anmelden',
+	'Not signed out. Is there a connection?': 'Nicht abgemeldet. Gibt es eine Verbindung?',
 	Back: 'Zurück',
 
 	// When something is wrong
+	'These files cannot be read: {files}': 'Diese Dateien lassen sich nicht lesen: {files}',
 	'No connection. Recipes as of {when}.': 'Keine Verbindung. Rezepte vom {when}.',
 	'Lekka cannot be reached right now.': 'Lekka ist gerade nicht zu erreichen.',
 	'Lekka has a problem and cannot load the recipes.':

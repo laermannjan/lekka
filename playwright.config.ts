@@ -16,9 +16,10 @@ export default defineConfig({
 		{ command: 'node tests/identity.ts', url: 'http://localhost:4181/.well-known/openid-configuration' },
 		{
 			command: 'node build',
-			url: 'http://localhost:4180',
+			url: 'http://localhost:4182',
 			env: {
-				PORT: '4180',
+				PORT: '4182',
+				// Where the browser finds it, by way of tests/network.ts
 				ORIGIN: 'http://localhost:4180',
 				RECIPES: '.test',
 				OIDC_ISSUER: 'http://localhost:4181',

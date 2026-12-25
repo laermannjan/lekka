@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { draftOf, opened, progressOf } from '#lib/device.svelte.ts';
 	import { t } from '#lib/language.ts';
+	import { tell } from '#lib/notice.svelte.ts';
 	import { search } from '#lib/search.ts';
 	import type { Entry } from './+layout.ts';
 
@@ -19,8 +20,9 @@
 	const hits = $derived(search(sorted, query));
 
 	function hint({ name, recipe }: Entry, food?: string): string {
-		const done = progressOf(name).current.steps.length;
 		if (food) return t('with {food}', { food });
+		const ticked = progressOf(name).current.steps;
+		const done = recipe.steps.filter(({ key }) => ticked.includes(key)).length;
 		if (done) return t('{done} of {all} steps done', { done, all: recipe.steps.length });
 		return recipe.tags.join(', ');
 	}
@@ -30,8 +32,17 @@
 		const text = event.clipboardData?.getData('text/plain').trim() ?? '';
 		if (!text.includes('\n')) return;
 		event.preventDefault();
-		draftOf(null).current = { text: `${text}\n`, base: null };
+		const draft = draftOf(null);
+		const before = draft.current;
+		draft.current = { text: `${text}\n`, base: null };
 		goto('/new');
+		if (!before) return;
+		tell(t('The unfinished recipe was replaced'), async () => {
+			draft.current = before;
+			// By way of the list, because an editor that is already open keeps its text
+			await goto('/', { replaceState: true });
+			await goto('/new');
+		});
 	}
 </script>
 
@@ -95,6 +106,9 @@
 			</li>
 		{/if}
 	</ul>
+	{#if data.unreadable.length}
+		<p class="quiet">{t('These files cannot be read: {files}', { files: data.unreadable.join(', ') })}</p>
+	{/if}
 </main>
 
 <style>
@@ -182,5 +196,9 @@
 	small {
 		color: var(--soft);
 		font-size: 15px;
+	}
+	.quiet {
+		margin-top: 20px;
+		overflow-wrap: break-word;
 	}
 </style>

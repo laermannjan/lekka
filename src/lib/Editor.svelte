@@ -11,13 +11,13 @@
 
 	interface Props {
 		/** The recipe to change, null for a new one */
+		name: string | null;
+		/** Its text, null if there is none (any more) */
 		recipe: Stored | null;
 		/** What a new recipe starts with */
 		template?: string;
-		/** Where to go if somebody gives up */
-		back: string;
 	}
-	let { recipe, template = '', back }: Props = $props();
+	let { name, recipe, template = '' }: Props = $props();
 
 	const BUTTONS: [Kind, Text][] = [
 		['step', 'Step'],
@@ -29,7 +29,7 @@
 
 	// What was typed survives closing the app, until it is saved or given up
 	// svelte-ignore state_referenced_locally
-	const draft = draftOf(recipe?.name ?? null);
+	const draft = draftOf(name);
 	// svelte-ignore state_referenced_locally
 	let { text, base } = $state(draft.current ?? { text: recipe?.text ?? template, base: recipe });
 
@@ -55,24 +55,24 @@
 	}
 
 	async function save() {
-		const name = base?.name ?? fileName(result.title);
+		const file = base?.name ?? fileName(result.title);
 		const finished = `${text.trim()}\n`;
 		saving = true;
 		try {
 			if (base) {
 				await change(base, finished, t('Saved'));
 			} else {
-				await saveRecipe(name, finished, null);
+				await saveRecipe(file, finished, null);
 				await reload();
 				tell(t('Saved'));
 			}
 			draft.current = null;
-			await goto(`/recipe/${encodeURIComponent(name)}`, { replaceState: true });
+			await goto(`/recipe/${encodeURIComponent(file)}`, { replaceState: true });
 		} catch (error) {
 			if (!(error instanceof Conflict)) {
 				tell(t('Not saved. Is there a connection? The text stays on this device.'));
 			} else if (!base) {
-				tell(t('“{name}” already exists. Please choose another title.', { name }));
+				tell(t('“{name}” already exists. Please choose another title.', { name: file }));
 			} else if (error.current) {
 				theirs = error.current;
 			} else {
@@ -87,12 +87,13 @@
 
 	function cancel() {
 		const given = { text, base };
+		const page = name === null ? '/new' : `/recipe/${encodeURIComponent(name)}/edit`;
 		draft.current = null;
-		goto(back, { replaceState: true });
+		goto(recipe ? `/recipe/${encodeURIComponent(recipe.name)}` : '/', { replaceState: true });
 		if (text === (base?.text ?? template)) return;
 		tell(t('Changes dropped'), () => {
 			draft.current = given;
-			goto(recipe ? `${back}/edit` : '/new');
+			goto(page);
 		});
 	}
 
@@ -107,7 +108,7 @@
 
 <nav class="bar">
 	<button onclick={cancel}>{t('Cancel')}</button>
-	<button onclick={save} disabled={saving || !result.title || !result.steps.length}>
+	<button onclick={save} disabled={saving || !(base || result.title) || !result.steps.length}>
 		<strong>{t('Save')}</strong>
 	</button>
 </nav>
@@ -143,6 +144,7 @@
 		bind:this={field}
 		bind:value={text}
 		oninput={keep}
+		readonly={saving}
 		autofocus={!recipe}
 		spellcheck="false"
 		aria-label={t('Recipe as text')}></textarea>

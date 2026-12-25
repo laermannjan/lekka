@@ -2,6 +2,7 @@ import { version } from '$app/env';
 import { assets, immutable } from '$app/manifest';
 import { resolve } from '$app/paths';
 import { self } from '$app/service-worker';
+import type { Everything, Stored } from '#lib/api.ts';
 
 /** The files of the app. They never change under the same version, so they come from here first. */
 const APP = `app-${version}`;
@@ -20,25 +21,29 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-	event.waitUntil(
-		caches.keys().then((names) => {
-			const old = names.filter((name) => name !== APP && name !== COPIES);
-			return Promise.all(old.map((name) => caches.delete(name)));
-		})
-	);
+	event.waitUntil(start());
 });
 
 self.addEventListener('fetch', (event) => {
 	const { method, mode, url } = event.request;
 	const { origin, pathname } = new URL(url);
-	if (method !== 'GET' || origin !== self.location.origin) return;
+	if (origin !== self.location.origin) return;
 
-	if (files.includes(pathname)) event.respondWith(fromApp(event.request));
-	else if (pathname.startsWith('/api/')) event.respondWith(fresh(event));
-	else if (mode === 'navigate' && !pathname.startsWith('/sign-in')) {
-		event.respondWith(fetch(event.request).catch(() => fromApp('/')));
-	}
+	if (pathname.startsWith('/api/')) event.respondWith(method === 'GET' ? fresh(event) : saved(event.request));
+	else if (method !== 'GET') return;
+	else if (files.includes(pathname)) event.respondWith(fromApp(event.request));
+	else if (mode === 'navigate' && !pathname.startsWith('/sign-in')) event.respondWith(fromApp('/'));
 });
+
+async function start() {
+	for (const name of await caches.keys()) {
+		if (name !== APP && name !== COPIES) await caches.delete(name);
+	}
+	await self.clients.claim();
+	// The page that is open now has fetched its recipes before there was anybody here to copy them
+	const copies = await caches.open(COPIES);
+	await copies.add('/api/recipes').catch(() => {});
+}
 
 async function fromApp(request: RequestInfo): Promise<Response> {
 	const cache = await caches.open(APP);
@@ -66,4 +71,21 @@ function marked(copy: Response): Response {
 	const headers = new Headers(copy.headers);
 	headers.set('x-copied', copy.headers.get('date') ?? '');
 	return new Response(copy.body, { status: copy.status, headers });
+}
+
+/** Changes a recipe on the server, and in the copy too. Otherwise the old text might show up again. */
+async function saved(request: Request): Promise<Response> {
+	const response = await fetch(request);
+	if (!response.ok) return response;
+	const copies = await caches.open(COPIES);
+	const copy = await copies.match('/api/recipes');
+	if (!copy) return response;
+
+	const everything: Everything = await copy.json();
+	const name = decodeURIComponent(new URL(request.url).pathname.split('/').at(-1)!);
+	const recipes = everything.recipes.filter((recipe) => recipe.name !== name);
+	if (request.method === 'PUT') recipes.push((await response.clone().json()) as Stored);
+	const { headers } = copy;
+	await copies.put('/api/recipes', new Response(JSON.stringify({ ...everything, recipes }), { headers }));
+	return response;
 }

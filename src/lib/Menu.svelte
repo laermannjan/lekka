@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { removeRecipe, saveRecipe, type Stored } from './api.ts';
-	import { reload } from './change.ts';
+	import { RECIPES, reload } from './change.ts';
 	import { t } from './language.ts';
 	import { tell, tellNotChanged } from './notice.svelte.ts';
 	import Sheet from './Sheet.svelte';
@@ -24,7 +24,7 @@
 			onclose();
 			return tellNotChanged();
 		}
-		await goto('/', { invalidate: ['/api/recipes'] });
+		await goto('/', { invalidate: [RECIPES] });
 		tell(message, () => saveRecipe(name, text, null).then(reload));
 	}
 </script>

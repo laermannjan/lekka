@@ -1,16 +1,6 @@
 <script lang="ts">
 	import { t } from './language.ts';
-	import { notice, tellNotChanged } from './notice.svelte.ts';
-
-	async function undo() {
-		const back = notice.current?.undo;
-		notice.current = null;
-		try {
-			await back?.();
-		} catch {
-			tellNotChanged();
-		}
-	}
+	import { notice, undo } from './notice.svelte.ts';
 </script>
 
 <div role="status">
@@ -34,7 +24,7 @@
 		width: max-content;
 		max-width: calc(100vw - 32px);
 		min-height: 48px;
-		padding: 2px 18px;
+		padding: 8px 18px;
 		border-radius: 13px;
 		background: var(--ink);
 		color: var(--bg);
@@ -42,6 +32,7 @@
 		line-height: 1.3;
 	}
 	button {
+		flex: none;
 		font-weight: 600;
 		text-decoration: underline;
 		text-underline-offset: 3px;

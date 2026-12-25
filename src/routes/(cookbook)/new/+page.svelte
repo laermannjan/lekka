@@ -17,4 +17,4 @@ tags: []
 
 <svelte:head><title>{t('New recipe')}</title></svelte:head>
 
-<Editor recipe={null} {template} back="/" />
+<Editor name={null} recipe={null} {template} />

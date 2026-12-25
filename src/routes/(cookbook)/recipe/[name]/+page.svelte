@@ -14,31 +14,35 @@
 	import Step from '#lib/Step.svelte';
 	import Words from '#lib/Words.svelte';
 	import { changeFood, changeServings, scaleText } from '#lib/write.ts';
+	import type { Entry } from '../../+layout.ts';
 
 	let { data } = $props();
 
 	const entry = $derived(data.entry);
 	const progress = $derived(progressOf(entry.name));
-	const { factor, foods, steps } = $derived(progress.current);
+	const { foods, steps } = $derived(progress.current);
+	/** What is remembered is "6 servings", so somebody else may double the recipe without doubling it here */
+	const factor = $derived((progress.current.servings ?? entry.recipe.servings) / entry.recipe.servings);
 	const recipe = $derived(read(entry.text, factor));
 
 	/** A single loaf can be halved, several portions go up and down one by one */
 	const portionStep = $derived(entry.recipe.servings > 1 ? 1 : 0.5);
 	const portions = (servings: number) => showPortions(servings, recipe.portion);
-	const yields = (factor: number) => portions(entry.recipe.servings * factor);
 	const writtenFor = (servings: number) => t('Now written for {yield}', { yield: portions(servings) });
 
 	let brief = $state(settings.current.open === 'brief');
-	/** What is open at the bottom of the screen */
-	let sheet = $state.raw<'menu' | 'portions' | MeasuredFood | null>(null);
+	/** What is open at the bottom of the screen, and the recipe as it was when that was opened */
+	let sheet = $state.raw<{ show: 'menu' | 'portions' | MeasuredFood; entry: Entry } | null>(null);
+	const open = (show: 'menu' | 'portions' | MeasuredFood) => (sheet = { show, entry });
+	const close = () => (sheet = null);
 
 	function update(change: Partial<Progress>) {
 		progress.current = { ...progress.current, ...change };
 	}
 
-	function rescale(factor: number) {
-		update({ factor });
-		sheet = null;
+	function rescale(servings: number | null) {
+		update({ servings: servings === entry.recipe.servings ? null : servings });
+		close();
 	}
 
 	function tick(key: string, done: boolean) {
@@ -52,25 +56,29 @@
 	}
 
 	/** Changes the recipe itself, not only how it is shown here. */
-	async function write(text: string, message: string, next?: Partial<Progress>) {
-		sheet = null;
-		await change(entry, text, message, next).catch(tellNotChanged);
+	async function writeFood({ key, name }: Food, wanted: Amount) {
+		const { entry: seen } = sheet!;
+		close();
+		try {
+			await change(seen, changeFood(seen.text, key, wanted, factor), t('{food} changed', { food: name }));
+		} catch {
+			tellNotChanged();
+		}
 	}
 
-	function writeFood({ key, name }: Food, wanted: Amount) {
-		write(changeFood(entry.text, key, wanted, factor), t('{food} changed', { food: name }));
-	}
-
-	/** The amounts on the screen are for `servings`, whatever factor they are shown at. */
-	function writeServings(servings: number) {
-		write(changeServings(entry.text, servings / factor), writtenFor(servings));
-	}
-
-	function writeScaled() {
-		write(scaleText(entry.text, factor), writtenFor(recipe.servings), { factor: 1 });
+	/** Writes the amounts on the screen into the recipe, for as many as `servings`. */
+	async function writeShown(seen: Entry, servings: number) {
+		close();
+		try {
+			const text = factor === 1 ? seen.text : scaleText(seen.text, factor);
+			await change(seen, changeServings(text, servings), writtenFor(servings), { asWritten: true });
+		} catch {
+			tellNotChanged();
+		}
 	}
 
 	$effect(keepAwake);
+	$effect(() => progress.renew());
 	// svelte-ignore state_referenced_locally
 	opened.current = { ...opened.current, [entry.name]: Date.now() };
 </script>
@@ -79,7 +87,7 @@
 
 <nav class="bar">
 	<a href="/">‹ {t('Recipes')}</a>
-	<button aria-label={t('More about this recipe')} onclick={() => (sheet = 'menu')}>•••</button>
+	<button aria-label={t('More about this recipe')} onclick={() => open('menu')}>•••</button>
 </nav>
 
 <div class="page">
@@ -93,30 +101,25 @@
 				<button
 					aria-label={t('Less')}
 					disabled={recipe.servings <= portionStep}
-					onclick={() => rescale(nudge(recipe.servings, portionStep, -1) / entry.recipe.servings)}
+					onclick={() => rescale(nudge(recipe.servings, portionStep, -1))}
 				>
 					−
 				</button>
-				<button class="count" onclick={() => (sheet = 'portions')}>{yields(factor)}</button>
-				<button
-					aria-label={t('More')}
-					onclick={() => rescale(nudge(recipe.servings, portionStep, 1) / entry.recipe.servings)}
-				>
+				<button class="count" onclick={() => open('portions')}>{portions(recipe.servings)}</button>
+				<button aria-label={t('More')} onclick={() => rescale(nudge(recipe.servings, portionStep, 1))}>
 					+
 				</button>
 			</div>
 			{#if factor !== 1}
 				<div class="scaled">
-					<button class="link" onclick={() => rescale(1)}>{t('Reset')}</button>
-					<button class="link" onclick={writeScaled}>{t('Save as standard')}</button>
+					<button class="link" onclick={() => rescale(null)}>{t('Reset')}</button>
+					<button class="link" onclick={() => writeShown(entry, recipe.servings)}>
+						{t('Save as standard')}
+					</button>
 				</div>
 			{/if}
 
-			<Foods
-				foods={recipe.foods}
-				bind:done={() => foods, (foods) => update({ foods })}
-				onamount={(food) => (sheet = food)}
-			/>
+			<Foods foods={recipe.foods} bind:done={() => foods, (foods) => update({ foods })} onamount={open} />
 
 			{#if recipe.tools.length}
 				<p class="tools quiet">
@@ -156,26 +159,27 @@
 	</main>
 </div>
 
-{#if sheet === 'menu'}
-	<Menu recipe={entry} title={entry.title} onclose={() => (sheet = null)} />
-{:else if sheet === 'portions'}
+{#if sheet?.show === 'menu'}
+	<Menu recipe={sheet.entry} title={sheet.entry.title} onclose={close} />
+{:else if sheet?.show === 'portions'}
 	<PortionSheet
 		title={recipe.portion[1]}
 		servings={recipe.servings}
 		step={portionStep}
 		show={portions}
-		onscale={(servings) => rescale(servings / entry.recipe.servings)}
-		onchange={writeServings}
-		onclose={() => (sheet = null)}
+		onscale={rescale}
+		onchange={(servings) => writeShown(sheet!.entry, servings)}
+		onclose={close}
 	/>
 {:else if sheet}
 	<FoodSheet
-		food={sheet}
-		text={entry.text}
-		{yields}
+		food={sheet.show}
+		text={sheet.entry.text}
+		servings={sheet.entry.recipe.servings}
+		show={portions}
 		onscale={rescale}
 		onchange={writeFood}
-		onclose={() => (sheet = null)}
+		onclose={close}
 	/>
 {/if}
 

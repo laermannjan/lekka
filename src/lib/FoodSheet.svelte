@@ -9,13 +9,17 @@
 		food: Food & { total: Amount };
 		/** The recipe as written, to find out how much of everything a new amount means */
 		text: string;
-		/** What the recipe then makes: "2 loaves" */
-		yields: (factor: number) => string;
-		onscale: (factor: number) => void;
+		/** What it is written for */
+		servings: number;
+		/** "2 loaves" */
+		show: (servings: number) => string;
+		/** Everything else follows the new amount */
+		onscale: (servings: number) => void;
+		/** Only this food changes */
 		onchange: (food: Food, wanted: Amount) => void;
 		onclose: () => void;
 	}
-	let { food, text, yields, onscale, onchange, onclose }: Props = $props();
+	let { food, text, servings, show, onscale, onchange, onclose }: Props = $props();
 
 	const UNITS = [
 		'g',
@@ -49,7 +53,7 @@
 
 	const outcome = $derived.by(() => {
 		if (!wanted) return t('Please enter a number above 0.');
-		if (factor) return t('Makes {yield}.', { yield: yields(factor) });
+		if (factor) return t('Makes {yield}.', { yield: show(servings * factor) });
 		if (convert(wanted, before)) return t('This amount is fixed and stays as it is.');
 		return t('{from} cannot be converted to {to}.', { from: before || '1', to: unit || '1' });
 	});
@@ -71,7 +75,7 @@
 		<button aria-pressed={typed.length > 1} onclick={toggleRange}>{t('from – to')}</button>
 	</div>
 
-	<button class="act main" disabled={!factor} onclick={() => factor && onscale(factor)}>
+	<button class="act main" disabled={!factor} onclick={() => factor && onscale(servings * factor)}>
 		{t('Convert the whole recipe')}
 	</button>
 	<p class="hint">{outcome}</p>

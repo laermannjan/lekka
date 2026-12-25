@@ -1,4 +1,10 @@
-import { CooklangParser, type CooklangRecipe, type Item, type Quantity } from '@cooklang/cooklang';
+import {
+	CooklangParser,
+	type CooklangRecipe,
+	type Item,
+	type Number as Numeral,
+	type Quantity
+} from '@cooklang/cooklang';
 import { add, show, type Amount } from './amount.ts';
 import { t } from './language.ts';
 
@@ -8,6 +14,8 @@ export interface Recipe {
 	readable: boolean;
 	title: string;
 	servings: number;
+	/** True if the text does not say how much it makes. It then counts as one. */
+	uncounted: boolean;
 	/** What one and what several are called: ["Laib", "Laibe"] */
 	portion: [string, string];
 	tags: string[];
@@ -25,7 +33,7 @@ export interface Recipe {
 }
 
 export interface Step {
-	/** Survives edits to other steps, so that a tick stays where it was */
+	/** Made from the heading and not from the number, so that a tick stays where it was */
 	key: string;
 	number: number;
 	title: string;
@@ -43,6 +51,8 @@ export interface Mention {
 	shown: string;
 	optional: boolean;
 	amount?: Amount;
+	/** The parser took an amount for words although there is a number in it: "1,5" or "200g" */
+	unclear: boolean;
 	/** What stands in brackets behind it: "ca. 50 °C" */
 	state: string;
 }
@@ -58,6 +68,9 @@ export interface Food {
 /** A food whose amount is a number, so that one can reckon with it */
 export type MeasuredFood = Food & { total: Amount };
 
+/** Cooklang has three names for how much a recipe makes. */
+export const SERVINGS = ['servings', 'serves', 'yield'];
+
 const parser = new CooklangParser();
 // Otherwise 1140 g of flour in one step become 1.14 kg and are no longer added to the 950 g of another
 parser.units = false;
@@ -67,6 +80,7 @@ export function read(text: string, factor = 1): Recipe {
 		readable: true,
 		title: '',
 		servings: factor,
+		uncounted: true,
 		portion: [t('serving'), t('servings')],
 		tags: [],
 		author: '',
@@ -113,7 +127,14 @@ function readHead(recipe: Recipe, parsed: CooklangRecipe, factor: number) {
 	const entry = (key: string) => String(parsed.rawMetadata.get(key) ?? '').trim();
 	const [one, many = one] = entry('portion').split(/,\s*/);
 	if (one) recipe.portion = [one, many];
-	recipe.servings = (parseFloat(entry('servings')) || 1) * factor;
+	// "4", but also "für 4 Personen"
+	const [count = '0'] =
+		SERVINGS.map(entry)
+			.join(' ')
+			.match(/\d+([.,]\d+)?/) ?? [];
+	const servings = Number(count.replace(',', '.'));
+	recipe.uncounted = !servings;
+	recipe.servings = (servings || 1) * factor;
 	recipe.title = entry('title');
 	recipe.author = entry('author');
 	recipe.source = entry('source');
@@ -125,7 +146,8 @@ function readHead(recipe: Recipe, parsed: CooklangRecipe, factor: number) {
 function readSteps(recipe: Recipe, parsed: CooklangRecipe) {
 	const add = (title: string, parts: Part[], notes: string[]) => {
 		const number = recipe.steps.length + 1;
-		recipe.steps.push({ key: `${number} ${title}`, number, title, parts, notes });
+		const alike = recipe.steps.filter((step) => step.title === title).length;
+		recipe.steps.push({ key: `${title}|${alike + 1}`, number, title, parts, notes });
 	};
 	for (const { name, content } of parsed.sections) {
 		const notes = content.filter((c) => c.type === 'text').map((c) => c.value);
@@ -162,6 +184,7 @@ function readItem(item: Item, parsed: CooklangRecipe): Part[] {
 		item.index
 	];
 	const amount = measured(quantity);
+	const words = amount ? '' : plain(quantity);
 	return [
 		{
 			kind: food ? 'food' : 'tool',
@@ -169,7 +192,8 @@ function readItem(item: Item, parsed: CooklangRecipe): Part[] {
 			shown: alias ?? name,
 			optional: modifiers?.includes('OPT') ?? false,
 			amount,
-			state: [amount ? '' : plain(quantity), note].filter(Boolean).join(', ')
+			unclear: /[\d¼-¾⅐-⅞]/.test(words),
+			state: [words, note].filter(Boolean).join(', ')
 		}
 	];
 }
@@ -179,7 +203,11 @@ function measured(quantity: Quantity | null): Amount | undefined {
 	if (!quantity || quantity.value.type === 'text') return undefined;
 	const { type, value } = quantity.value;
 	const [low, high] = type === 'range' ? [value.start, value.end] : [value, value];
-	return { low: Number(low.value), high: Number(high.value), unit: quantity.unit ?? '' };
+	return { low: decimal(low), high: decimal(high), unit: quantity.unit ?? '' };
+}
+
+function decimal({ type, value }: Numeral): number {
+	return type === 'fraction' ? value.whole + value.num / value.den : value;
 }
 
 function plain(quantity: Quantity | null): string {
@@ -188,17 +216,24 @@ function plain(quantity: Quantity | null): string {
 	return [quantity?.value.value, quantity?.unit].filter(Boolean).join(' ');
 }
 
-function mentions(steps: Step[], kind: Mention['kind']): (Mention & { step: number })[] {
+/** All foods or tools in the order of the text */
+export function mentions(steps: Step[], kind: Mention['kind']): (Mention & { step: number })[] {
 	return steps.flatMap(({ number, parts }) =>
 		parts.filter((part): part is Mention => part.kind === kind).map((part) => ({ ...part, step: number }))
 	);
 }
 
-/** Adds up the same food from all steps. Different units stay apart: 50 g and 1 EL of butter. */
+/** Different units of a food stay apart: 50 g and 1 EL of butter. */
+export function keyOf({ name, amount }: Mention): string {
+	return `${name}|${amount?.unit ?? ''}`;
+}
+
+/** Adds up the same food from all steps. */
 function gather(steps: Step[]): Food[] {
 	const foods = new Map<string, Food>();
-	for (const { name, optional, amount, state, step } of mentions(steps, 'food')) {
-		const key = `${name}|${amount?.unit ?? ''}`;
+	for (const mention of mentions(steps, 'food')) {
+		const { name, optional, amount, state, step } = mention;
+		const key = keyOf(mention);
 		const food = foods.get(key) ?? { key, name, optional, uses: [] };
 		if (amount) food.total = food.total ? add(food.total, amount) : amount;
 		food.optional &&= optional;

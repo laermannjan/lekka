@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	chmodSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
@@ -25,9 +34,36 @@ test('files that others put into the folder are part of the cookbook', () => {
 	writeFileSync(join(folder, 'Suppe.cook'), 'Kochen.');
 	writeFileSync(join(folder, 'Notizen.txt'), 'Kein Rezept.');
 	assert.deepEqual(
-		cookbook.list().map(({ name, text }) => [name, text]),
+		cookbook.list().recipes.map(({ name, text }) => [name, text]),
 		[['Suppe', 'Kochen.']]
 	);
+});
+
+test('one unreadable file does not hide the others', () => {
+	mkdirSync(join(folder, 'Ordner.cook'));
+	cookbook.save('Suppe', 'Kochen.', null);
+	const { recipes, unreadable } = cookbook.list();
+	assert.deepEqual(
+		recipes.map(({ name }) => name),
+		['Suppe']
+	);
+	assert.deepEqual(unreadable, ['Ordner.cook']);
+});
+
+test('an old file from Windows keeps its umlauts', () => {
+	writeFileSync(join(folder, 'Klöße.cook'), Buffer.from('Klöße für 4, 200 °C', 'latin1'));
+	const { text, version } = cookbook.read('Klöße')!;
+	assert.equal(text, 'Klöße für 4, 200 °C');
+	cookbook.save('Klöße', `${text}!`, version);
+	assert.equal(readFileSync(join(folder, 'Klöße.cook'), 'utf8'), 'Klöße für 4, 200 °C!');
+});
+
+test('saving leaves the permissions of a file alone', () => {
+	const { version } = cookbook.save('Suppe', 'alt', null);
+	const path = join(folder, 'Suppe.cook');
+	chmodSync(path, 0o664);
+	cookbook.save('Suppe', 'neu', version);
+	assert.equal(statSync(path).mode & 0o777, 0o664);
 });
 
 test('nobody overwrites or deletes what somebody else changed in the meantime', () => {

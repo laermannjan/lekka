@@ -1,5 +1,16 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	accessSync,
+	chmodSync,
+	constants,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	statSync,
+	writeFileSync
+} from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { Conflict, type Stored } from '../api.ts';
 
@@ -25,26 +36,41 @@ export class Cookbook {
 		mkdirSync(folder, { recursive: true });
 	}
 
-	list(): Stored[] {
-		return readdirSync(this.folder)
-			.filter((file) => file.endsWith('.cook') && !file.startsWith('.'))
-			.map((file) => this.read(basename(file, '.cook')))
-			.filter((recipe) => recipe !== null);
+	/** All recipes, and the names of the files that cannot be read. One of those must not hide the rest. */
+	list(): { recipes: Stored[]; unreadable: string[] } {
+		const recipes: Stored[] = [];
+		const unreadable: string[] = [];
+		for (const file of readdirSync(this.folder)) {
+			if (!file.endsWith('.cook') || file.startsWith('.')) continue;
+			try {
+				const recipe = this.read(basename(file, '.cook'));
+				if (recipe) recipes.push(recipe);
+			} catch (error) {
+				console.error(`Cannot read ${file}:`, error);
+				unreadable.push(file);
+			}
+		}
+		return { recipes, unreadable };
 	}
 
 	read(name: string): Stored | null {
-		const text = contents(this.#path(name))?.toString('utf8');
-		return text === undefined ? null : { name, text, version: fingerprint(text) };
+		const data = contents(this.#path(name));
+		if (!data) return null;
+		const text = decode(data);
+		return { name, text, version: fingerprint(text) };
 	}
 
 	/** `seen` is the version the changes are based on, null for a new recipe. */
 	save(name: string, text: string, seen: string | null): Stored {
 		this.#compare(name, seen);
 		const path = this.#path(name);
-		// Renaming cannot be interrupted halfway, writing can
-		const draft = join(this.folder, `.${randomUUID()}`);
-		writeFileSync(draft, text);
-		renameSync(draft, path);
+		const before = statSync(path, { throwIfNoEntry: false });
+		if (before && before.uid !== process.getuid?.() && writable(path)) {
+			// Only a file that is written in place keeps its owner
+			writeFileSync(path, text, { flush: true });
+		} else {
+			this.#replace(path, text, before?.mode);
+		}
 		return { name, text, version: fingerprint(text) };
 	}
 
@@ -57,6 +83,18 @@ export class Cookbook {
 		const type = PICTURES[extname(file).toLowerCase()];
 		const data = type && contents(join(this.folder, inside(file)));
 		return data ? { data, type } : null;
+	}
+
+	/** Renaming cannot be interrupted halfway, writing can. */
+	#replace(path: string, text: string, mode?: number) {
+		const draft = join(this.folder, `.${randomUUID()}`);
+		try {
+			writeFileSync(draft, text, { flush: true });
+			if (mode) chmodSync(draft, mode);
+			renameSync(draft, path);
+		} finally {
+			rmSync(draft, { force: true });
+		}
 	}
 
 	#compare(name: string, seen: string | null) {
@@ -81,6 +119,24 @@ function contents(path: string): Buffer | undefined {
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
 		throw error;
+	}
+}
+
+function writable(path: string): boolean {
+	try {
+		accessSync(path, constants.W_OK);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/** Everything is written in UTF-8, but old files from Windows are not. */
+function decode(data: Buffer): string {
+	try {
+		return new TextDecoder('utf-8', { fatal: true }).decode(data);
+	} catch {
+		return new TextDecoder('windows-1252').decode(data);
 	}
 }
 

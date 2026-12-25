@@ -7,6 +7,7 @@ export function check(recipe: Recipe): string[] {
 
 	const found: string[] = [];
 	if (!recipe.title) found.push(t('There is no title: “title: …” at the top, between the dashes.'));
+	if (recipe.uncounted) found.push(t('There is no number of servings: “servings: 4” at the top.'));
 	if (!recipe.steps.length) found.push(t('There is no step yet.'));
 
 	for (const { number, title, parts } of recipe.steps) {
@@ -15,10 +16,9 @@ export function check(recipe: Recipe): string[] {
 			found.push(t('“{step}” has several times. Two steps would be better.', { step }));
 		}
 		for (const part of parts) {
-			// The parser takes "1,5" for a word, so this amount would never be converted
-			if (part.kind !== 'food' || !/^\d+,\d/.test(part.state)) continue;
+			if (part.kind !== 'food' || !part.unclear) continue;
 			found.push(
-				t('“{step}”: {food} needs a point instead of the comma, or its amount will not be converted.', {
+				t('“{step}”: the amount of {food} will not be converted. It has to look like {200%g} or {1.5%kg}.', {
 					step,
 					food: part.name
 				})

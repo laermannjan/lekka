@@ -11,7 +11,7 @@ WORKDIR /srv
 COPY entrypoint.sh package.json ./
 COPY --from=build /src/build ./build
 
-ENV RECIPES=/recipes PORT=8080 PUID=1000 PGID=1000
+ENV RECIPES=/recipes PORT=8080
 VOLUME /recipes
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1

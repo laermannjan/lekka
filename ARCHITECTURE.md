@@ -5,15 +5,17 @@ without a connection.
 
 ## Decisions
 
-| Question                            | Decision                                                | Because                                                                   |
-| ----------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------- |
-| What is the original?               | One `.cook` file per recipe in a folder                 | It can be read, backed up and used by other programs, even without Lekka  |
-| Whose cookbook is it?               | One for all. Whoever is signed in may change everything | Rights are a lot of code. A folder per person can be added later          |
-| How does one sign in?               | OpenID Connect. The name travels in a signed cookie     | No passwords, no invitations, nothing to store                            |
-| What works offline?                 | Reading, converting, ticking off. Not changing recipes  | Merging two versions of a recipe would be the hardest part of the app     |
-| What if two people change a recipe? | The second one is warned                                | Nothing is lost silently, and one comparison is enough                    |
-| Who reads Cooklang?                 | The official parser, in the browser                     | Lekka's own patterns only find the places where an amount is written back |
-| Why SvelteKit?                      | Amounts, ticks and settings show everywhere at once     | One project for browser and server, with the offline copy built in        |
+| Question                            | Decision                                                | Because                                                                              |
+| ----------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| What is the original?               | One `.cook` file per recipe in a folder                 | It can be read, backed up and used by other programs, even without Lekka             |
+| Whose cookbook is it?               | One for all. Whoever is signed in may change everything | Rights are a lot of code. A folder per person can be added later                     |
+| How does one sign in?               | OpenID Connect. The name travels in a signed cookie     | No passwords, no invitations, nothing to store                                       |
+| What works offline?                 | Reading, converting, ticking off. Not changing recipes  | Merging two versions of a recipe would be the hardest part of the app                |
+| What if two people change a recipe? | The second one is warned                                | Nothing is lost silently, and one comparison is enough                               |
+| Who reads Cooklang?                 | The official parser, in the browser                     | It also says where in the text an amount stands, which is all it takes to change one |
+| What does a device remember?        | Ticks and "for 6", until 60 hours after the last look   | It is about one cooking. The recipe itself belongs to everybody                      |
+| Who owns the files?                 | Lekka runs as the owner of the folder                   | Other programs and people have to get at the files as well                           |
+| Why SvelteKit?                      | Amounts, ticks and settings show everywhere at once     | One project and one language for browser, server and offline copy                    |
 
 ## Where things are
 
@@ -29,16 +31,20 @@ without a connection.
 | `src/lib/server/cookbook.ts` | The folder: list, save, remove, and never overwrite somebody else's change |
 | `src/lib/server/login.ts`    | Signing in, and the cookie that remembers it                               |
 | `src/lib/server/setup.ts`    | Reads the settings and connects the two above                              |
-| `src/routes/`                | One folder per address                                                     |
-| `src/service-worker/`        | The copy for when there is no connection                                   |
+| `src/routes/`                | One folder per address. `(cookbook)` holds the pages that need the recipes |
+| `src/service-worker/`        | The app and the last seen recipes, for when there is no connection         |
 
 Files are read and written synchronously. They are small, and it means nothing can slip in between comparing
 a recipe and overwriting it. This holds as long as only one Lekka writes to a folder. Other programs may
 change files at any time, and Lekka will notice.
+
+An open app starts with what the device saw last and asks the server right after. After an update of Lekka,
+a device therefore shows the old version once more and the new one from the next start.
 
 ## What to keep to
 
 - One file, one job. An abstraction comes with its second real use, not before.
 - For security and standards, take what exists: the login, Cooklang.
 - A test earns its place by catching something that would hurt: a wrong amount, a lost recipe, an open door,
-  or a way through the app that no longer works. It uses real recipe files, a real folder and a real login.
+  or a way through the app that no longer works. It uses real recipe files, a real folder, a real login and
+  a network that can lose answers.
