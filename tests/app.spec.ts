@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { SignJWT } from 'jose';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { lose, network } from './network.ts';
+import { lose, network, release } from './network.ts';
 
 const file = (name: string) => `.test/${name}.cook`;
 const load = (name: string) => readFileSync(file(name), 'utf8');
@@ -10,6 +10,7 @@ test.beforeAll(() => new Promise<void>((done) => network.listen(4180, done)));
 test.afterAll(() => void network.close());
 test.beforeEach(() => {
 	lose(null);
+	release(false);
 	rmSync('.test', { recursive: true, force: true });
 	cpSync('tests/recipes', '.test', { recursive: true });
 });
@@ -388,6 +389,34 @@ test('what is saved stays on the screen, and a stuck network keeps nobody waitin
 	await expect(page.getByText('No connection')).toBeVisible({ timeout: 10_000 });
 	await amount(page, 'Milch', '300 ml');
 	expect(load('Pfannkuchen')).toContain('@Milch{300%ml}');
+});
+
+test('an app that stays open goes on with the new version after an update', async ({ page }) => {
+	const mark = () => page.evaluate(() => void Object.assign(window, { sameStart: true }));
+	const sameStart = () => page.evaluate(() => 'sameStart' in window);
+	const walk = async () => {
+		await page.getByRole('link', { name: /Pfannkuchen/ }).click();
+		await page.getByRole('link', { name: 'Recipes' }).click();
+		await expect(page.getByRole('link', { name: /Pfannkuchen/ })).toBeVisible();
+	};
+	await signIn(page);
+	await copied(page);
+	await mark();
+	await walk();
+	// Browsers look for a new version themselves, but only shortly after a start
+	await page.waitForTimeout(3000);
+	expect(await sameStart()).toBe(true);
+
+	release(true);
+	await lookAgain(page);
+	await expect(async () => {
+		await walk();
+		expect(await sameStart()).toBe(false);
+	}).toPass();
+	// Once, not every time
+	await mark();
+	await walk();
+	expect(await sameStart()).toBe(true);
 });
 
 test('taking something back works as soon as there is a connection', async ({ page, context }) => {
