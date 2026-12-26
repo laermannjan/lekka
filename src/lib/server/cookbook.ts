@@ -12,9 +12,11 @@ import {
 	writeFileSync
 } from 'node:fs';
 import { basename, extname, join } from 'node:path';
-import { Conflict, type Stored } from '../api.ts';
+import { Conflict, type Pictures, type Stored } from '../api.ts';
+import { numberOf } from '../pictures.ts';
 
-const PICTURES: Record<string, string> = {
+/** The endings of pictures */
+const TYPES: Record<string, string> = {
 	'.jpg': 'image/jpeg',
 	'.jpeg': 'image/jpeg',
 	'.png': 'image/png',
@@ -60,36 +62,89 @@ export class Cookbook {
 		return { name, text, version: fingerprint(text) };
 	}
 
-	/** `seen` is the version the changes are based on, null for a new recipe. */
-	save(name: string, text: string, seen: string | null): Stored {
+	/** See `saveRecipe` in api.ts for what `seen` and `steps` are. */
+	save(name: string, text: string, seen: string | null, steps: (number | null)[] = []): Stored {
 		this.#compare(name, seen);
-		const path = this.#path(name);
-		const before = statSync(path, { throwIfNoEntry: false });
-		if (before && before.uid !== process.getuid?.() && writable(path)) {
-			// Only a file that is written in place keeps its owner
-			writeFileSync(path, text, { flush: true });
-		} else {
-			this.#replace(path, text, before?.mode);
+		const moves = this.#moves(name, steps);
+		this.#write(this.#path(name), text);
+		// All pictures go aside first, because one may get the number that another one still has
+		for (const { file, aside } of moves) renameSync(file, aside);
+		for (const { aside, to } of moves) {
+			if (to) renameSync(aside, to);
+			else rmSync(aside);
 		}
 		return { name, text, version: fingerprint(text) };
 	}
 
+	/** Removes a recipe and its pictures. */
 	remove(name: string, seen: string): void {
 		this.#compare(name, seen);
 		rmSync(this.#path(name));
+		for (const file of this.#picturesOf(name)) this.removePicture(file);
+	}
+
+	pictures(): Pictures {
+		const pictures: Pictures = {};
+		for (const file of readdirSync(this.folder)) {
+			if (!typeOf(file) || file.startsWith('.')) continue;
+			const stats = statSync(join(this.folder, file), { throwIfNoEntry: false });
+			if (stats?.isFile()) pictures[file] = `${Math.round(stats.mtimeMs)}-${stats.size}`;
+		}
+		return pictures;
 	}
 
 	picture(file: string): { data: Buffer; type: string } | null {
-		const type = PICTURES[extname(file).toLowerCase()];
-		const data = type && contents(join(this.folder, inside(file)));
+		const type = typeOf(inside(file));
+		const data = type && contents(join(this.folder, file));
 		return data ? { data, type } : null;
 	}
 
+	savePicture(file: string, data: Uint8Array): void {
+		if (!typeOf(file)) throw new Error(`not a picture: ${file}`);
+		this.#write(join(this.folder, inside(file)), data);
+		// "Soup.png" makes way for "Soup.jpg"
+		const name = basename(file, extname(file));
+		for (const other of Object.keys(this.pictures())) {
+			if (other !== file && basename(other, extname(other)) === name) this.removePicture(other);
+		}
+	}
+
+	removePicture(file: string): void {
+		if (!typeOf(file)) throw new Error(`not a picture: ${file}`);
+		rmSync(join(this.folder, inside(file)), { force: true });
+	}
+
+	#picturesOf(name: string): string[] {
+		return Object.keys(this.pictures()).filter((file) => numberOf(file, name) !== null);
+	}
+
+	/** Which pictures get another number, and where to. Nowhere if their step is gone. */
+	#moves(name: string, steps: (number | null)[]) {
+		return this.#picturesOf(name).flatMap((picture) => {
+			const from = numberOf(picture, name)!;
+			const now = steps[from - 1];
+			if (now === undefined || now === from) return [];
+			const file = join(this.folder, picture);
+			const to = now && join(this.folder, inside(`${name}.${now}${extname(picture)}`));
+			return { file, to, aside: join(this.folder, `.${randomUUID()}`) };
+		});
+	}
+
+	#write(path: string, data: string | Uint8Array) {
+		const before = statSync(path, { throwIfNoEntry: false });
+		if (before && before.uid !== process.getuid?.() && writable(path)) {
+			// Only a file that is written in place keeps its owner
+			writeFileSync(path, data, { flush: true });
+		} else {
+			this.#replace(path, data, before?.mode);
+		}
+	}
+
 	/** Renaming cannot be interrupted halfway, writing can. */
-	#replace(path: string, text: string, mode?: number) {
+	#replace(path: string, data: string | Uint8Array, mode?: number) {
 		const draft = join(this.folder, `.${randomUUID()}`);
 		try {
-			writeFileSync(draft, text, { flush: true });
+			writeFileSync(draft, data, { flush: true });
 			if (mode) chmodSync(draft, mode);
 			renameSync(draft, path);
 		} finally {
@@ -111,6 +166,11 @@ export class Cookbook {
 function inside(name: string): string {
 	if (!name || name.startsWith('.') || /[/\\\0]/.test(name)) throw new Error(`not a file name: ${name}`);
 	return name;
+}
+
+/** Undefined if a file is not a picture */
+function typeOf(file: string): string | undefined {
+	return TYPES[extname(file).toLowerCase()];
 }
 
 function contents(path: string): Buffer | undefined {

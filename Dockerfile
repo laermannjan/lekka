@@ -14,6 +14,8 @@ COPY --from=build /src/build ./build
 ENV RECIPES=/recipes PORT=8080
 # Lekka learns its own address from whatever puts https in front of it, such as Tailscale
 ENV PROTOCOL_HEADER=x-forwarded-proto HOST_HEADER=x-forwarded-host
+# Taking back a deleted recipe also sends back its pictures, whatever size they had
+ENV BODY_SIZE_LIMIT=50M
 VOLUME /recipes
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1

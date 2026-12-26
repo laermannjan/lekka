@@ -3,18 +3,20 @@
 	import { keepAwake } from '#lib/awake.ts';
 	import { change } from '#lib/change.ts';
 	import { opened, progressOf, type Progress } from '#lib/device.svelte.ts';
+	import type { Entry } from '#lib/entry.ts';
 	import Foods from '#lib/Foods.svelte';
 	import FoodSheet from '#lib/FoodSheet.svelte';
 	import { t } from '#lib/language.ts';
+	import Mark from '#lib/Mark.svelte';
 	import Menu from '#lib/Menu.svelte';
 	import { tell, tellNotChanged } from '#lib/notice.svelte.ts';
+	import PictureSheet from '#lib/PictureSheet.svelte';
 	import PortionSheet from '#lib/PortionSheet.svelte';
 	import { read, type Food, type MeasuredFood } from '#lib/recipe.ts';
 	import { settings } from '#lib/settings.svelte.ts';
 	import Step from '#lib/Step.svelte';
 	import Words from '#lib/Words.svelte';
 	import { changeFood, changeServings, scaleText } from '#lib/write.ts';
-	import type { Entry } from '../../+layout.ts';
 
 	let { data } = $props();
 
@@ -32,8 +34,9 @@
 
 	let brief = $state(settings.current.open === 'brief');
 	/** What is open at the bottom of the screen, and the recipe as it was when that was opened */
-	let sheet = $state.raw<{ show: 'menu' | 'portions' | MeasuredFood; entry: Entry } | null>(null);
-	const open = (show: 'menu' | 'portions' | MeasuredFood) => (sheet = { show, entry });
+	type Show = 'menu' | 'pictures' | 'portions' | MeasuredFood;
+	let sheet = $state.raw<{ show: Show; entry: Entry } | null>(null);
+	const open = (show: Show) => (sheet = { show, entry });
 	const close = () => (sheet = null);
 
 	function update(change: Partial<Progress>) {
@@ -124,7 +127,7 @@
 			{#if recipe.tools.length}
 				<p class="tools quiet">
 					{t('Also needed')}
-					{#each recipe.tools as tool}<b>{tool}</b>{/each}
+					{#each recipe.tools as tool}<Mark kind="tool">{tool}</Mark>{/each}
 				</p>
 			{/if}
 		</div>
@@ -138,7 +141,12 @@
 		<ol>
 			{#each recipe.steps as step (step.key)}
 				<li>
-					<Step {step} {brief} bind:done={() => steps.includes(step.key), (done) => tick(step.key, done)} />
+					<Step
+						{step}
+						{brief}
+						picture={entry.pictures[step.number]}
+						bind:done={() => steps.includes(step.key), (done) => tick(step.key, done)}
+					/>
 				</li>
 			{/each}
 		</ol>
@@ -160,7 +168,9 @@
 </div>
 
 {#if sheet?.show === 'menu'}
-	<Menu recipe={sheet.entry} title={sheet.entry.title} onclose={close} />
+	<Menu entry={sheet.entry} onpictures={() => open('pictures')} onclose={close} />
+{:else if sheet?.show === 'pictures'}
+	<PictureSheet {entry} onclose={close} />
 {:else if sheet?.show === 'portions'}
 	<PortionSheet
 		title={recipe.portion[1]}
@@ -222,13 +232,6 @@
 		align-items: baseline;
 		gap: 6px;
 		margin-top: 14px;
-	}
-	.tools b {
-		padding: 1px 6px;
-		border-radius: 6px;
-		background: var(--tool-box);
-		color: var(--tool);
-		font-weight: 500;
 	}
 
 	main {
