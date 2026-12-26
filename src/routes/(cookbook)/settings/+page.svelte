@@ -1,20 +1,34 @@
 <script lang="ts">
+	import { show } from '#lib/amount.ts';
+	import Choice from '#lib/Choice.svelte';
 	import { t } from '#lib/language.ts';
+	import Look from '#lib/Look.svelte';
 	import { tell } from '#lib/notice.svelte.ts';
-	import { read } from '#lib/recipe.ts';
-	import { OPTIONS, settings, STANDARD, type Settings } from '#lib/settings.svelte.ts';
+	import { mentions, read } from '#lib/recipe.ts';
+	import { KINDS, OTHERS, settings, type Kind } from '#lib/settings.svelte.ts';
 	import Step from '#lib/Step.svelte';
 
 	let { data } = $props();
 
 	const [sample] = read(
 		t(
-			'== Mix the starter ==\n\nStir @sourdough{50%g} and @water{285%g}(about 50 °C) in a #bowl{}. Cover and leave for ~{12%h}.'
+			'== Mix the starter ==\n\nStir @sourdough{50%g}(ripe) and @water{285%g}(about 50 °C) in a #bowl{}. Cover and leave for ~{12%h}.'
 		)
 	).steps;
+	const [sourdough, water] = mentions([sample], 'food');
+	const [bowl] = mentions([sample], 'tool');
+	const examples: Record<Kind, string> = {
+		food: water.name,
+		amount: show(water.amount!),
+		note: `(${sourdough.state})`,
+		tool: bowl.name,
+		time: '12\u00a0h',
+		heat: '50\u00a0°C'
+	};
 
-	const names = Object.keys(OPTIONS) as (keyof Settings)[];
-	const changed = $derived(names.some((name) => settings.current[name] !== STANDARD[name]));
+	const kinds = Object.keys(KINDS) as Kind[];
+	/** Whether the sample shows the short version. It switches to where the last change can be seen. */
+	let brief = $state(false);
 
 	async function leave() {
 		try {
@@ -35,31 +49,34 @@
 <main class="wrap">
 	<h1>{t('Settings')}</h1>
 
-	<div class="sample" inert><Step step={sample} /></div>
+	<div class="sample">
+		<div inert><Step step={sample} {brief} /></div>
+		<button class="link" onclick={() => (brief = !brief)}>{brief ? t('Full text') : t('In short')}</button>
+	</div>
 
-	{#each names as name}
-		<fieldset>
-			<legend>{t(OPTIONS[name].title)}</legend>
-			<div>
-				{#each Object.entries(OPTIONS[name].values) as [value, label]}
-					<label>
-						<input
-							type="radio"
-							{name}
-							{value}
-							checked={settings.current[name] === value}
-							onchange={() => (settings.current = { ...settings.current, [name]: value })}
-						/>
-						{t(label)}
-					</label>
-				{/each}
-			</div>
-		</fieldset>
+	{#each kinds as kind}
+		<Look
+			{kind}
+			example={examples[kind]}
+			food={{ ...water, state: '' }}
+			onchange={(inBrief) => (brief = inBrief)}
+		/>
+	{/each}
+
+	{#each OTHERS as { name, title, values }}
+		<Choice
+			title={t(title)}
+			values={Object.keys(values)}
+			chosen={settings.current[name]}
+			onchoose={(value) => settings.change({ [name]: value })}
+		>
+			{#snippet label(value)}{t(values[value])}{/snippet}
+		</Choice>
 	{/each}
 
 	<p class="quiet">{t('Applies to all recipes on this device. The recipes themselves do not change.')}</p>
-	{#if changed}
-		<button class="link" onclick={() => (settings.current = STANDARD)}>{t('Back to standard')}</button>
+	{#if settings.changed}
+		<button class="link" onclick={settings.reset}>{t('Back to standard')}</button>
 	{/if}
 
 	{#if data.person}
@@ -74,50 +91,31 @@
 	main {
 		padding-bottom: 70px;
 	}
+	/* Stays in sight, so that one sees what a choice does */
 	.sample {
-		margin: 18px 0 26px;
+		position: sticky;
+		top: 8px;
+		z-index: 1;
+		margin: 18px 0 14px;
 		padding: 0 16px;
 		border-radius: 14px;
-		box-shadow: inset 0 0 0 1px var(--line);
+		background: var(--bg);
+		box-shadow:
+			inset 0 0 0 1px var(--line),
+			0 0 0 8px var(--bg);
 	}
-	fieldset {
-		margin: 0 0 22px;
-		padding: 0;
-		border: 0;
+	.sample button {
+		display: block;
+		margin: -14px 0 0 auto;
 	}
-	legend {
-		margin-bottom: 8px;
-		padding: 0;
+	main > :global(fieldset) {
+		margin-top: 22px;
+	}
+	main > :global(fieldset > legend) {
 		font-weight: 600;
 	}
-	fieldset div {
-		display: flex;
-		gap: 3px;
-		padding: 3px;
-		border-radius: 12px;
-		background: var(--field);
-	}
-	label {
-		position: relative;
-		flex: 1 1 0;
-		display: grid;
-		place-content: center;
-		min-height: 42px;
-		border-radius: 9px;
-		font-size: 16px;
-		cursor: pointer;
-	}
-	label:has(:checked) {
-		background: var(--raised);
-		box-shadow: 0 1px 3px rgb(0 0 0 / 0.16);
-		font-weight: 600;
-	}
-	label:has(:focus-visible) {
-		outline: 2px solid var(--tool);
-	}
-	input {
-		position: absolute;
-		opacity: 0;
+	.quiet {
+		margin-top: 22px;
 	}
 	footer {
 		display: flex;

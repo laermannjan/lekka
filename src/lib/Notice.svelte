@@ -13,6 +13,10 @@
 </div>
 
 <style>
+	/* While a sheet is open, the one inside it speaks */
+	:global(:root:has(dialog[open])) div:not(:global(dialog) *) {
+		display: none;
+	}
 	p {
 		position: fixed;
 		left: 50%;

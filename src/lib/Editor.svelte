@@ -4,6 +4,7 @@
 	import { change, reload } from './change.ts';
 	import { check } from './check.ts';
 	import { draftOf } from './device.svelte.ts';
+	import type { Entry } from './entry.ts';
 	import { t, type Text } from './language.ts';
 	import { mark, type Kind } from './mark.ts';
 	import { tell } from './notice.svelte.ts';
@@ -12,8 +13,8 @@
 	interface Props {
 		/** The recipe to change, null for a new one */
 		name: string | null;
-		/** Its text, null if there is none (any more) */
-		recipe: Stored | null;
+		/** As it is on the server, null if it is not there (any more) */
+		recipe: Entry | null;
 		/** What a new recipe starts with */
 		template?: string;
 	}
@@ -60,7 +61,7 @@
 		saving = true;
 		try {
 			if (base) {
-				await change(base, finished, t('Saved'));
+				await change({ ...base, pictures: recipe?.pictures ?? {} }, finished, t('Saved'));
 			} else {
 				await saveRecipe(file, finished, null);
 				await reload();
@@ -196,14 +197,14 @@
 	}
 	.problem {
 		margin-top: 4px;
-		color: var(--heat);
+		color: var(--red);
 		font-size: 15px;
 	}
 	section {
 		margin: 8px 0 12px;
 		padding: 16px;
 		border-radius: 12px;
-		box-shadow: inset 0 0 0 1.5px var(--heat);
+		box-shadow: inset 0 0 0 1.5px var(--red);
 	}
 	summary {
 		margin: 8px 0;

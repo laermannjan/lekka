@@ -2,7 +2,7 @@ import { version } from '$app/env';
 import { assets, immutable } from '$app/manifest';
 import { resolve } from '$app/paths';
 import { self } from '$app/service-worker';
-import type { Everything, Stored } from '#lib/api.ts';
+import { pictureAddress, type Changed, type Everything, type Stored } from '#lib/api.ts';
 
 /** The files of the app. They never change under the same version, so they come from here first. */
 const APP = `app-${version}`;
@@ -11,6 +11,8 @@ const COPIES = 'copies';
 
 /** In a kitchen with bad reception, the copy is better than waiting. */
 const PATIENCE = 4000;
+
+const PICTURES = pictureAddress('');
 
 const files = [...immutable, ...assets].map(({ path }) => resolve(path));
 
@@ -29,7 +31,9 @@ self.addEventListener('fetch', (event) => {
 	const { origin, pathname } = new URL(url);
 	if (origin !== self.location.origin) return;
 
-	if (pathname.startsWith('/api/')) event.respondWith(method === 'GET' ? fresh(event) : saved(event.request));
+	if (method === 'GET' && pathname.startsWith(PICTURES)) event.respondWith(picture(event.request));
+	else if (pathname.startsWith('/api/'))
+		event.respondWith(method === 'GET' ? fresh(event) : saved(event.request));
 	else if (method !== 'GET') return;
 	else if (files.includes(pathname)) event.respondWith(fromApp(event.request));
 	else if (mode === 'navigate' && !pathname.startsWith('/sign-in')) event.respondWith(fromApp('/'));
@@ -43,11 +47,31 @@ async function start() {
 	// The page that is open now has fetched its recipes before there was anybody here to copy them
 	const copies = await caches.open(COPIES);
 	await copies.add('/api/recipes').catch(() => {});
+	await dropOldPictures(copies);
+}
+
+async function dropOldPictures(copies: Cache) {
+	const everything: Everything | undefined = await (await copies.match('/api/recipes'))?.json();
+	const current = Object.entries(everything?.pictures ?? {}).map((picture) => pictureAddress(...picture));
+	for (const { url } of await copies.keys()) {
+		const { pathname, search } = new URL(url);
+		if (pathname.startsWith(PICTURES) && !current.includes(pathname + search)) await copies.delete(url);
+	}
 }
 
 async function fromApp(request: RequestInfo): Promise<Response> {
 	const cache = await caches.open(APP);
 	return (await cache.match(request)) ?? fetch(request);
+}
+
+/** An address always leads to the same picture, so nobody has to ask for one that is here. */
+async function picture(request: Request): Promise<Response> {
+	const copies = await caches.open(COPIES);
+	const copy = await copies.match(request);
+	if (copy) return copy;
+	const response = await fetch(request);
+	if (response.ok) await copies.put(request, response.clone());
+	return response;
 }
 
 /** The answer of the server if there is one in time, and the copy of an earlier one if not. */
@@ -73,7 +97,7 @@ function marked(copy: Response): Response {
 	return new Response(copy.body, { status: copy.status, headers });
 }
 
-/** Changes a recipe on the server, and in the copy too. Otherwise the old text might show up again. */
+/** Changes something on the server, and in the copy too. Otherwise the old text might show up again. */
 async function saved(request: Request): Promise<Response> {
 	const response = await fetch(request);
 	if (!response.ok) return response;
@@ -81,11 +105,12 @@ async function saved(request: Request): Promise<Response> {
 	const copy = await copies.match('/api/recipes');
 	if (!copy) return response;
 
-	const everything: Everything = await copy.json();
-	const name = decodeURIComponent(new URL(request.url).pathname.split('/').at(-1)!);
-	const recipes = everything.recipes.filter((recipe) => recipe.name !== name);
-	if (request.method === 'PUT') recipes.push((await response.clone().json()) as Stored);
+	const { recipes: before, ...rest }: Everything = await copy.json();
+	const { pictures, ...recipe }: Changed = await response.clone().json();
+	const address = new URL(request.url).pathname;
+	const recipes = before.filter(({ name }) => address !== `/api/recipes/${encodeURIComponent(name)}`);
+	if (recipe.name) recipes.push(recipe as Stored);
 	const { headers } = copy;
-	await copies.put('/api/recipes', new Response(JSON.stringify({ ...everything, recipes }), { headers }));
+	await copies.put('/api/recipes', new Response(JSON.stringify({ ...rest, recipes, pictures }), { headers }));
 	return response;
 }

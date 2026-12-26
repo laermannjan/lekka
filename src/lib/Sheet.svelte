@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import Notice from './Notice.svelte';
 
 	interface Props {
 		title: string;
@@ -38,6 +39,8 @@
 		<h2 tabindex="-1" autofocus>{title}</h2>
 		{@render children()}
 	</div>
+	<!-- The one below cannot be reached as long as this is open -->
+	<Notice />
 </dialog>
 
 <style>

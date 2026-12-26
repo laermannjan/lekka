@@ -1,24 +1,22 @@
 import { json } from '@sveltejs/kit';
-import { Conflict } from '#lib/api.ts';
+import { Conflict, type Changed, type Stored } from '#lib/api.ts';
 import { cookbook } from '#lib/server/setup.ts';
 import type { RequestHandler } from './$types';
 
 export const PUT: RequestHandler = async ({ params, request }) => {
-	const { text, seen } = await request.json();
-	return answer(() => json(cookbook.save(params.name, text, seen)));
+	const { text, seen, steps } = await request.json();
+	return answer(() => cookbook.save(params.name, text, seen, steps));
 };
 
 export const DELETE: RequestHandler = async ({ params, request }) => {
 	const { seen } = await request.json();
-	return answer(() => {
-		cookbook.remove(params.name, seen);
-		return new Response(null, { status: 204 });
-	});
+	return answer(() => cookbook.remove(params.name, seen));
 };
 
-function answer(change: () => Response): Response {
+function answer(change: () => Stored | void): Response {
 	try {
-		return change();
+		const recipe = change();
+		return json({ ...recipe, pictures: cookbook.pictures() } satisfies Changed);
 	} catch (error) {
 		if (error instanceof Conflict) return json(error.current, { status: 409 });
 		throw error;

@@ -26,6 +26,7 @@ export default defineConfig({
 				PORT: '4182',
 				PROTOCOL_HEADER: 'x-forwarded-proto',
 				HOST_HEADER: 'x-forwarded-host',
+				BODY_SIZE_LIMIT: '50M',
 				RECIPES: '.test',
 				OIDC_ISSUER: 'http://localhost:4181',
 				OIDC_CLIENT_ID: 'lekka',

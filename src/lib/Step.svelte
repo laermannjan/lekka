@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { show } from './amount.ts';
 	import { t } from './language.ts';
+	import Mark from './Mark.svelte';
+	import Mentioned from './Mentioned.svelte';
 	import type { Mention, Step } from './recipe.ts';
 	import { settings } from './settings.svelte.ts';
 	import Words from './Words.svelte';
@@ -9,29 +11,24 @@
 		step: Step;
 		/** Only heading, time, foods and tools with a temperature */
 		brief?: boolean;
+		/** The address of a picture that shows what to do or how it should look */
+		picture?: string;
 		done?: boolean;
 	}
-	let { step, brief = false, done = $bindable(false) }: Props = $props();
+	let { step, brief = false, picture, done = $bindable(false) }: Props = $props();
 
-	const asList = $derived(settings.current.amounts === 'list');
+	const { place, joined } = $derived(settings.current);
+	const asList = $derived(place === 'list');
 	const timers = $derived(step.parts.filter((part) => part.kind === 'timer'));
 	const needed = $derived(
 		step.parts.filter(
 			(part): part is Mention => part.kind === 'food' || (part.kind === 'tool' && !!part.state)
 		)
 	);
-
-	/** What stands behind a name: "(285 g; ca. 50 °C)" or just "285 g, ca. 50 °C" */
-	function details({ amount, state }: Mention): string {
-		if (asList) return '';
-		const all = [amount && show(amount), state].filter(Boolean);
-		if (!all.length) return '';
-		return settings.current.amounts === 'after' ? all.join(', ') : `(${all.join('; ')})`;
-	}
 </script>
 
 {#snippet timer(text: string)}
-	<b class="timer">{text.replaceAll(' ', '\u00a0')}</b>
+	<Mark kind="time" where={brief ? 'brief' : 'text'}>{text.replaceAll(' ', '\u00a0')}</Mark>
 {/snippet}
 
 <label class={{ done, brief }}>
@@ -47,10 +44,16 @@
 				{#each needed as { kind, name, optional, amount, state }}
 					<li>
 						<span>
-							<span class={kind}>{name}</span>
-							<small>{optional ? `${t('optional')} ` : ''}<Words text={state} /></small>
+							<Mark {kind} where="brief">{name}</Mark>
+							<small>
+								<Mark kind="note" where="brief">
+									{optional ? `${t('optional')} ` : ''}<Words text={state} where="brief" />
+								</Mark>
+							</small>
 						</span>
-						{#if amount}<strong>{show(amount)}</strong>{/if}
+						{#if amount}
+							<strong><Mark kind={joined ? 'food' : 'amount'} where="brief">{show(amount)}</Mark></strong>
+						{/if}
 					</li>
 				{/each}
 			</ul>
@@ -59,14 +62,12 @@
 		{#if !brief}
 			<p class="text">
 				{#each step.parts as part}
-					{#if part.kind === 'text'}<Words text={part.text} />
+					{#if part.kind === 'text'}<Words text={part.text} where="text" />
 					{:else if part.kind === 'timer'}{@render timer(part.text)}
-					{:else}<b class={part.kind}>{part.shown}</b>{#if details(part)}{' '}<small>
-								<Words text={details(part)} />
-							</small>{/if}
-					{/if}
+					{:else}<Mentioned mention={part} />{/if}
 				{/each}
 			</p>
+			{#if picture}<img src={picture} alt="" loading="lazy" />{/if}
 			{#each step.notes as note}<p class="note"><Words text={note} /></p>{/each}
 		{/if}
 	</div>
@@ -86,8 +87,10 @@
 	input {
 		margin-top: 2px;
 	}
-	/* Still readable, and the colours can still be told apart */
+	/* Everything fades alike, from a stronger text, so that it stays readable and the colours can be told apart */
 	.done > div {
+		--dim: var(--ink);
+		--soft: var(--ink);
 		opacity: 0.6;
 	}
 
@@ -96,9 +99,11 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 4px 10px;
+		color: var(--dim);
 	}
 	h3 {
 		flex: 1;
+		color: var(--ink);
 		font-size: var(--title);
 		font-weight: 600;
 		line-height: 1.35;
@@ -110,46 +115,26 @@
 		font-weight: 500;
 	}
 
+	/* The heading leads, and the text steps back */
 	.text {
-		margin-top: 6px;
+		margin-top: 8px;
+		color: var(--dim);
 		font-size: var(--text);
 		line-height: 1.55;
 	}
-	.text small {
-		color: var(--soft);
-		font-size: 0.82em;
+	img {
+		display: block;
+		width: 100%;
+		aspect-ratio: 3 / 2;
+		margin-top: 14px;
+		border-radius: 12px;
+		background: var(--field);
+		object-fit: cover;
 	}
 	.note {
 		margin-top: 10px;
 		color: var(--soft);
 		font-size: 15px;
-	}
-
-	b {
-		font-weight: 600;
-	}
-	.tool {
-		color: var(--tool);
-		font-weight: 500;
-	}
-	.timer {
-		color: var(--time);
-		white-space: nowrap;
-	}
-	.timer,
-	b.tool {
-		border-radius: 6px;
-		padding: 1px 6px;
-		background: var(--time-box);
-		box-decoration-break: clone;
-		-webkit-box-decoration-break: clone;
-	}
-	b.tool {
-		background: var(--tool-box);
-	}
-	/* Without boxes there is nothing to keep a distance from */
-	:global(:root:is([data-marks='color'], [data-marks='bold'])) :is(.timer, b.tool) {
-		padding-inline: 0;
 	}
 
 	ul {
@@ -159,23 +144,27 @@
 		font-size: 15px;
 		line-height: 1.6;
 	}
-	.brief ul {
-		margin: 8px 0 0;
-		color: inherit;
-		font-size: 17px;
-	}
 	li {
 		display: flex;
 		justify-content: space-between;
 		gap: 14px;
 	}
+	li strong {
+		color: var(--dim);
+		font-weight: 600;
+		white-space: nowrap;
+	}
+	strong :global(.tinted) {
+		font-weight: 600;
+	}
 	li small {
 		color: var(--soft);
 		font-size: 14px;
 	}
-	li strong {
-		color: var(--ink);
-		font-weight: 600;
-		white-space: nowrap;
+	/* The list is all there is, so it is as clear as the text would be */
+	.brief ul {
+		margin: 8px 0 0;
+		color: var(--dim);
+		font-size: 17px;
 	}
 </style>

@@ -67,11 +67,20 @@ const GERMAN = {
 
 	// The menu of a recipe
 	Edit: 'Bearbeiten',
+	Pictures: 'Bilder',
 	Appearance: 'Darstellung',
 	'Copy recipe text': 'Rezepttext kopieren',
 	'Recipe text copied': 'Rezepttext kopiert',
 	Delete: 'Löschen',
 	'{title} deleted': '{title} gelöscht',
+
+	// Its pictures
+	'Finished dish': 'Fertiges Gericht',
+	Remove: 'Entfernen',
+	'Picture added': 'Bild hinzugefügt',
+	'Picture removed': 'Bild entfernt',
+	'This picture cannot be read.': 'Dieses Bild lässt sich nicht lesen.',
+	'The pictures of removed steps are gone as well.': 'Die Bilder entfernter Schritte sind mit weg.',
 
 	// Writing
 	Cancel: 'Abbrechen',
@@ -117,14 +126,28 @@ const GERMAN = {
 		'„{step}“: Die Menge von {food} wird so nicht umgerechnet. Sie muss aussehen wie {200%g} oder {1.5%kg}.',
 
 	// Settings
-	'Amounts in the text': 'Mengen im Text',
-	'In brackets': 'Klammer',
-	'After the name': 'Danach',
-	'As a list': 'Liste',
-	Highlighting: 'Hervorhebung',
-	Boxes: 'Kästchen',
-	'Colour only': 'Nur Farbe',
-	'Bold only': 'Nur fett',
+	Amounts: 'Mengen',
+	Additions: 'Zusätze',
+	Tools: 'Geräte',
+	Times: 'Zeiten',
+	Temperatures: 'Temperaturen',
+	Position: 'Stellung',
+	'As a list': 'Als Liste',
+	'Look like the ingredient': 'Wie die Zutat',
+	Font: 'Schrift',
+	Bold: 'Fett',
+	Italic: 'Kursiv',
+	Colour: 'Farbe',
+	'Like the text': 'Wie der Text',
+	Dimmed: 'Abgedunkelt',
+	Yellow: 'Gelb',
+	Red: 'Rot',
+	Violet: 'Violett',
+	Blue: 'Blau',
+	Teal: 'Türkis',
+	Green: 'Grün',
+	'In a box': 'Im Kästchen',
+	'Coloured in the short version, too': 'Auch in der Kurzfassung farbig',
 	'Size of the steps': 'Schrift in den Schritten',
 	Small: 'Klein',
 	Normal: 'Normal',
@@ -136,8 +159,8 @@ const GERMAN = {
 	Dark: 'Dunkel',
 	'Applies to all recipes on this device. The recipes themselves do not change.':
 		'Gilt für alle Rezepte auf diesem Gerät. Die Rezepte selbst ändern sich nicht.',
-	'== Mix the starter ==\n\nStir @sourdough{50%g} and @water{285%g}(about 50 °C) in a #bowl{}. Cover and leave for ~{12%h}.':
-		'== Vorteig ansetzen ==\n\n@Anstellgut{50%g} und @Wasser{285%g}(ca. 50 °C) in einer #Schüssel{} verrühren. Zugedeckt ~{12%h} gären lassen.',
+	'== Mix the starter ==\n\nStir @sourdough{50%g}(ripe) and @water{285%g}(about 50 °C) in a #bowl{}. Cover and leave for ~{12%h}.':
+		'== Vorteig ansetzen ==\n\n@Anstellgut{50%g}(reif) und @Wasser{285%g}(ca. 50 °C) in einer #Schüssel{} verrühren. Zugedeckt ~{12%h} gären lassen.',
 	'Back to standard': 'Auf Standard zurücksetzen',
 	'Signed in as {person}': 'Angemeldet als {person}',
 	'Sign out': 'Abmelden',

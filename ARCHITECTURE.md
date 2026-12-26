@@ -15,6 +15,7 @@ without a connection.
 | Who reads Cooklang?                 | The official parser, in the browser                                | It also says where in the text an amount stands, which is all it takes to change one |
 | What does a device remember?        | Ticks and "for 6", until 60 hours after the last look              | It is about one cooking. The recipe itself belongs to everybody                      |
 | Who owns the files?                 | Lekka runs as the owner of the folder                              | Other programs and people have to get at the files as well                           |
+| Whose picture is it?                | The number of its step is in the file name                         | It is how Cooklang does it. Lekka renames the files when steps move                  |
 | Why SvelteKit?                      | Amounts, ticks and settings show everywhere at once                | One project and one language for browser, server and offline copy                    |
 
 ## Where things are
@@ -24,8 +25,10 @@ without a connection.
 | `src/lib/recipe.ts`          | Turns the text of a file into steps and a shopping list, for any amount    |
 | `src/lib/write.ts`           | Changes amounts in that text, and nothing else                             |
 | `src/lib/amount.ts`          | Adds, converts, shows and reads amounts                                    |
+| `src/lib/pictures.ts`        | Which picture belongs to which step, also after a change                   |
 | `src/lib/api.ts`             | What browser and server say to each other                                  |
-| `src/lib/device.svelte.ts`   | What a device remembers: ticks, amounts, drafts, settings                  |
+| `src/lib/device.svelte.ts`   | What a device remembers: ticks, amounts, drafts                            |
+| `src/lib/settings.svelte.ts` | How recipes look on a device, and what there is to choose from             |
 | `src/lib/language.ts`        | What the screens say, in English and German                                |
 | `src/lib/*.svelte`           | The parts a screen is made of                                              |
 | `src/lib/server/cookbook.ts` | The folder: list, save, remove, and never overwrite somebody else's change |

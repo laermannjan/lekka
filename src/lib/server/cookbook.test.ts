@@ -103,6 +103,58 @@ test('names cannot lead out of the folder', () => {
 		assert.throws(() => cookbook.read(name), /not a file name/, name);
 		assert.throws(() => cookbook.save(name, 'x', null), /not a file name/, name);
 	}
-	assert.throws(() => cookbook.picture('../bild.jpg'), /not a file name/);
+	const data = new Uint8Array(1);
+	for (const change of [
+		() => cookbook.picture('../bild.jpg'),
+		() => cookbook.savePicture('../bild.jpg', data),
+		() => cookbook.removePicture('../bild.jpg')
+	]) {
+		assert.throws(change, /not a file name/);
+	}
 	assert.equal(cookbook.picture('geheim.txt'), null);
+});
+
+/** Pictures that hold nothing but a word, to tell them apart */
+const draw = (pictures: Record<string, string>) => {
+	for (const [file, word] of Object.entries(pictures)) cookbook.savePicture(file, Buffer.from(word));
+};
+const drawn = () =>
+	Object.fromEntries(
+		Object.keys(cookbook.pictures())
+			.sort()
+			.map((file) => [file, String(cookbook.picture(file)!.data)])
+	);
+
+test('pictures go with their steps', () => {
+	const { version } = cookbook.save('Suppe', 'alt', null);
+	draw({ 'Suppe.jpg': 'fertig', 'Suppe.1.jpg': 'eins', 'Suppe.2.jpg': 'zwei', 'Suppe.3.jpg': 'drei' });
+	draw({ 'Suppe mit Speck.1.jpg': 'fremd' });
+
+	// The first two change places, the third is gone
+	const after = cookbook.save('Suppe', 'neu', version, [2, 1, null]);
+	const others = { 'Suppe.jpg': 'fertig', 'Suppe mit Speck.1.jpg': 'fremd' };
+	assert.deepEqual(drawn(), { ...others, 'Suppe.1.jpg': 'zwei', 'Suppe.2.jpg': 'eins' });
+
+	const astray = ['../a' as unknown as number];
+	assert.throws(() => cookbook.save('Suppe', 'x', after.version, astray), /not a file name/);
+	cookbook.remove('Suppe', after.version);
+	assert.deepEqual(readdirSync(folder), ['Suppe mit Speck.1.jpg']);
+});
+
+test('a refused change leaves the pictures alone', () => {
+	cookbook.save('Suppe', 'alt', null);
+	draw({ 'Suppe.1.jpg': 'eins' });
+	assert.throws(() => cookbook.save('Suppe', 'neu', 'other', [null]), Conflict);
+	assert.throws(() => cookbook.remove('Suppe', 'other'), Conflict);
+	assert.deepEqual(drawn(), { 'Suppe.1.jpg': 'eins' });
+});
+
+test('there is one picture for each place, and its stamp changes with it', () => {
+	draw({ 'Suppe.png': 'alt' });
+	const stamp = cookbook.pictures()['Suppe.png'];
+	draw({ 'Suppe.jpg': 'neu' });
+	assert.deepEqual(drawn(), { 'Suppe.jpg': 'neu' });
+	draw({ 'Suppe.png': 'älter' });
+	assert.notEqual(cookbook.pictures()['Suppe.png'], stamp);
+	assert.throws(() => draw({ 'Suppe.cook': 'x' }), /not a picture/);
 });

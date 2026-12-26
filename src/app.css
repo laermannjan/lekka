@@ -1,22 +1,35 @@
 @import '@fontsource-variable/figtree';
+@import '@fontsource-variable/figtree/wght-italic.css';
 
 :root {
 	color-scheme: light dark;
 	--bg: light-dark(#fff, #141415);
 	--ink: light-dark(#1d1d1f, #ececee);
+	--dim: light-dark(#56565c, #b3b3b9);
 	--soft: light-dark(#6a6a70, #98989f);
 	--line: light-dark(#e7e7ea, #2c2c30);
 	--field: light-dark(#f4f4f6, #212124);
 	--raised: light-dark(#fff, #3b3b40);
 
-	--tool: light-dark(#4f5fc8, #a9b6ff);
-	--tool-box: light-dark(#eceefb, #23273f);
-	--time: light-dark(#17714a, #7fd6a9);
-	--time-box: light-dark(#e5f3ec, #1d3329);
-	--heat: light-dark(#b3291f, #ff9a8d);
+	/* What stands out in a recipe can have any of these, see settings.svelte.ts */
+	--none: currentcolor;
+	--none-box: var(--field);
+	--soft-box: var(--field);
+	--yellow: light-dark(#8a5a00, #e6bd76);
+	--yellow-box: light-dark(#f8efdc, #38301f);
+	--red: light-dark(#b3291f, #ff9a8d);
+	--red-box: light-dark(#fbeae7, #3a201d);
+	--violet: light-dark(#7c3fb0, #d3a8f5);
+	--violet-box: light-dark(#f3eafb, #332342);
+	--blue: light-dark(#4f5fc8, #a9b6ff);
+	--blue-box: light-dark(#eceefb, #23273f);
+	--teal: light-dark(#0b6b7d, #7ccfe0);
+	--teal-box: light-dark(#e1f2f5, #18323a);
+	--green: light-dark(#17714a, #7fd6a9);
+	--green-box: light-dark(#e5f3ec, #1d3329);
 
-	--text: 19px;
-	--title: 20px;
+	--text: 18px;
+	--title: 22px;
 }
 
 /* The settings that are nothing but looks */
@@ -27,21 +40,12 @@
 	color-scheme: dark;
 }
 :root[data-size='small'] {
-	--text: 17px;
-	--title: 18px;
+	--text: 16px;
+	--title: 20px;
 }
 :root[data-size='large'] {
-	--text: 23px;
-	--title: 24px;
-}
-:root:is([data-marks='color'], [data-marks='bold']) {
-	--tool-box: transparent;
-	--time-box: transparent;
-}
-:root[data-marks='bold'] {
-	--tool: var(--ink);
-	--time: var(--ink);
-	--heat: var(--ink);
+	--text: 22px;
+	--title: 26px;
 }
 
 * {
@@ -108,7 +112,7 @@ button {
 	cursor: pointer;
 }
 :focus-visible {
-	outline: 2px solid var(--tool);
+	outline: 2px solid var(--blue);
 	outline-offset: 2px;
 	border-radius: 6px;
 }

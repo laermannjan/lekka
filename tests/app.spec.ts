@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { SignJWT } from 'jose';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { lose, network } from './network.ts';
 
 const file = (name: string) => `.test/${name}.cook`;
@@ -48,10 +48,13 @@ test('without signing in, nobody sees or changes a recipe', async ({ playwright,
 	for (const api of ['/api', '/%61pi']) {
 		expect((await request.get(`${api}/recipes`)).status()).toBe(401);
 		expect((await request.get(`${api}/pictures/Erdkruste.jpg`)).status()).toBe(401);
-		expect((await request.put(`${api}/recipes/Erdkruste`, content)).status()).toBe(401);
-		expect((await request.delete(`${api}/recipes/Erdkruste`, content)).status()).toBe(401);
+		for (const address of [`${api}/recipes/Erdkruste`, `${api}/pictures/Erdkruste.jpg`]) {
+			expect((await request.put(address, content)).status()).toBe(401);
+			expect((await request.delete(address, content)).status()).toBe(401);
+		}
 	}
 	expect(load('Erdkruste')).toBe(before);
+	expect(existsSync('.test/Erdkruste.jpg')).toBe(true);
 });
 
 test('where no login is set up, everybody is in', async ({ page }) => {
@@ -70,7 +73,7 @@ test('where no login is set up, everybody is in', async ({ page }) => {
 test('from signing in to cooking without a connection', async ({ page, context }) => {
 	await signIn(page, '/recipe/Erdkruste');
 	await expect(
-		page.getByText('Anstellgut (50 g) und Wasser (285 g; ca. 50 °C) in eine Schüssel geben und verrühren.')
+		page.getByText('50 g Anstellgut und 285 g Wasser (ca. 50 °C) in eine Schüssel geben und verrühren.')
 	).toBeVisible();
 
 	// 1000 g instead of 605 g of flour, and everything else follows
@@ -129,6 +132,131 @@ test('changing the amounts of a recipe for good, and taking it back', async ({ p
 	await press(page, 'Change only Milch');
 	await amount(page, 'Milch', '0.3–0.6 l');
 	expect(load('Pfannkuchen')).toBe(original.replace(/@Milch\{.*?\}/, '@Milch{0.2-0.4%l}'));
+});
+
+test('pictures from the phone, and where they go when the recipe changes', async ({ page, context }) => {
+	const pictures = () => readdirSync('.test').filter((name) => /^Erdkruste.*jpg$/.test(name));
+	const step = page
+		.getByRole('listitem')
+		.filter({ has: page.getByRole('heading', { name: 'Gehen lassen' }) });
+	/** How wide a picture is, and its colour */
+	const look = (picture: Locator) =>
+		picture.evaluate((img: HTMLImageElement) => {
+			if (!img.naturalWidth) return 'nothing yet';
+			const pen = document.createElement('canvas').getContext('2d')!;
+			pen.drawImage(img, 0, 0);
+			const [red, green] = pen.getImageData(9, 9, 1, 1).data;
+			return `${img.naturalWidth} ${red > green ? 'red' : 'green'}`;
+		});
+	const shown = async () => {
+		// Pictures are only fetched when they come into sight
+		await step.scrollIntoViewIfNeeded();
+		return look(step.getByRole('presentation'));
+	};
+	const edit = async (change: (text: string) => string) => {
+		await press(page, 'More about this recipe');
+		await page.getByRole('link', { name: 'Edit' }).click();
+		await text(page).fill(change(await text(page).inputValue()));
+		await press(page, 'Save');
+		await expect(page.getByText(/^Saved/)).toBeVisible();
+	};
+	const photo = async (color: string) => ({
+		name: 'photo.png',
+		mimeType: 'image/png',
+		buffer: Buffer.from(
+			await page.evaluate((color) => {
+				const canvas = Object.assign(document.createElement('canvas'), { width: 3000, height: 2000 });
+				const pen = canvas.getContext('2d')!;
+				pen.fillStyle = color;
+				pen.fillRect(0, 0, 3000, 2000);
+				return canvas.toDataURL().split(',')[1];
+			}, color),
+			'base64'
+		)
+	});
+
+	await signIn(page, '/recipe/Erdkruste');
+	await copied(page);
+	await press(page, 'More about this recipe');
+	await press(page, 'Pictures');
+	const place = page.getByRole('dialog').getByLabel('4Gehen lassen');
+	const inSheet = () => look(page.getByRole('dialog').getByRole('listitem').nth(4).getByRole('presentation'));
+	await place.setInputFiles({ name: 'photo.heic', mimeType: 'image/heic', buffer: Buffer.from('?') });
+	await expect(page.getByRole('status')).toContainText('This picture cannot be read.');
+	await place.setInputFiles(await photo('red'));
+	await expect(page.getByRole('status')).toContainText('Picture added');
+	const first = readFileSync('.test/Erdkruste.4.jpg');
+
+	// Another one replaces it, and undo brings it back while the sheet is still open
+	await place.setInputFiles(await photo('green'));
+	await expect.poll(inSheet).toBe('1200 green');
+	await press(page, 'Undo');
+	await expect.poll(() => readFileSync('.test/Erdkruste.4.jpg').equals(first)).toBe(true);
+	await page.keyboard.press('Escape');
+	await expect.poll(shown).toBe('1200 red');
+
+	// A new step in front of it, then without the step itself
+	await edit((text) =>
+		text.replace('== Gehen lassen ==', '== Warten ==\n\nKurz warten.\n\n== Gehen lassen ==')
+	);
+	expect(pictures()).toEqual(['Erdkruste.5.jpg', 'Erdkruste.jpg']);
+	await expect.poll(shown).toBe('1200 red');
+	await press(page, 'Undo');
+	await expect.poll(pictures).toEqual(['Erdkruste.4.jpg', 'Erdkruste.jpg']);
+	await edit((text) => text.replace(/== Gehen lassen ==[^]*?(?=== Anbacken)/, ''));
+	await expect(page.getByText('The pictures of removed steps are gone as well.')).toBeVisible();
+	expect(pictures()).toEqual(['Erdkruste.jpg']);
+	await press(page, 'Undo');
+	await expect.poll(shown).toBe('1200 red');
+	expect(readFileSync('.test/Erdkruste.4.jpg').equals(first)).toBe(true);
+
+	await context.setOffline(true);
+	await page.reload();
+	await expect(page.getByText('No connection')).toBeVisible();
+	await expect.poll(shown).toBe('1200 red');
+	await context.setOffline(false);
+
+	// The pictures of a recipe come and go with it
+	await press(page, 'More about this recipe');
+	await press(page, 'Delete');
+	await expect(page.getByText('Erdkruste deleted')).toBeVisible();
+	expect(pictures()).toEqual([]);
+	await press(page, 'Undo');
+	await expect(page.getByRole('link', { name: /Erdkruste/ })).toBeVisible();
+	expect(pictures()).toEqual(['Erdkruste.4.jpg', 'Erdkruste.jpg']);
+});
+
+test('everybody decides how a recipe looks', async ({ page }) => {
+	const look = (kind: string) => page.locator('details', { has: page.locator('summary', { hasText: kind }) });
+	const sample = page.getByRole('main').locator('[inert]');
+	const colorOf = (words: string) =>
+		page
+			.getByRole('main')
+			.getByRole('listitem')
+			.first()
+			.getByText(words, { exact: true })
+			.evaluate((element) => getComputedStyle(element).color);
+
+	await signIn(page, '/settings');
+	await look('Ingredients').locator('summary').click();
+	await look('Ingredients').getByRole('radio', { name: 'Yellow' }).check();
+	await look('Amounts').locator('summary').click();
+	await look('Amounts').getByRole('radio', { name: 'water (285 g)' }).check();
+	await expect(sample).toContainText('sourdough (50 g; ripe) and water (285 g; about 50 °C) in a bowl');
+	await look('Amounts').getByRole('checkbox', { name: 'Look like the ingredient' }).uncheck();
+	await look('Amounts').getByRole('radio', { name: 'Violet' }).check();
+
+	await page.goto('/recipe/Pfannkuchen');
+	const [milk, amount] = [await colorOf('Milch'), await colorOf('250\u00a0ml')];
+	expect(milk).not.toBe(amount);
+	await press(page, 'In short');
+	// Foods keep their colour in the short version. Amounts do so only if somebody wants that.
+	expect(await colorOf('Milch')).toBe(milk);
+	expect(await colorOf('250\u00a0ml')).not.toBe(amount);
+
+	await page.goto('/settings');
+	await press(page, 'Back to standard');
+	await expect(sample).toContainText('50 g sourdough (ripe) and 285 g water (about 50 °C) in a bowl');
 });
 
 test('two people change the same recipe', async ({ page }) => {

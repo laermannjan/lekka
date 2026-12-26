@@ -9,7 +9,6 @@ servings: 4
 portion: bowl, bowls
 tags: [soup, vegetarian]
 source: https://example.com/potato-soup
-image: Potato soup.jpg
 ---
 
 > Tastes even better the next day.
@@ -38,5 +37,18 @@ Bring @stock{1%l} to the boil in a #large pot{}. Add the vegetables and simmer f
   shopping list.
 - **Notes stand with the step that needs them.** A heading with nothing but notes gets no number.
 
-`portion` is Lekka's own: what one and what several of `servings` are called. `image` is an address, or a
-picture in the same folder. Other apps skip what they do not know.
+`portion` is Lekka's own: what one and what several of `servings` are called. Other apps skip what they do
+not know.
+
+## Pictures
+
+A picture is a file next to the recipe, named [as other Cooklang apps expect it](https://cooklang.org/docs/conventions/):
+
+- `Potato soup.jpg` shows the finished dish.
+- `Potato soup.2.jpg` shows step 2.
+
+They can be added in Lekka under ••• → Pictures, or put into the folder. When steps move in Lekka's editor,
+their pictures move with them. Whoever changes a recipe with another program has to rename them.
+
+`image: https://example.com/soup.jpg` in the head of a recipe is for a picture of the dish that is somewhere
+else. An own one comes first.

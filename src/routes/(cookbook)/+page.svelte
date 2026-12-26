@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { draftOf, opened, progressOf } from '#lib/device.svelte.ts';
+	import type { Entry } from '#lib/entry.ts';
 	import { t } from '#lib/language.ts';
 	import { tell } from '#lib/notice.svelte.ts';
 	import { search } from '#lib/search.ts';
-	import type { Entry } from './+layout.ts';
 
 	let { data } = $props();
 
