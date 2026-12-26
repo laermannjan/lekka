@@ -60,10 +60,8 @@
 </dialog>
 
 <style>
-	/* The page stays where it is. Where scrollbars take up space, that is kept, so nothing jumps. */
 	:global(:root:has(dialog[open])) {
 		overflow: hidden;
-		scrollbar-gutter: stable;
 	}
 	dialog {
 		position: fixed;

@@ -3,6 +3,8 @@
 
 :root {
 	color-scheme: light dark;
+	/* So that nothing moves sideways when a scrollbar comes or goes */
+	scrollbar-gutter: stable;
 	--bg: light-dark(#fff, #141415);
 	--ink: light-dark(#1d1d1f, #ececee);
 	--dim: light-dark(#56565c, #b3b3b9);

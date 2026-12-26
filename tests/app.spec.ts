@@ -261,35 +261,34 @@ test('everybody decides how a recipe looks', async ({ page }) => {
 });
 
 test('a sheet keeps the page behind it still', async ({ page, browserName }) => {
-	const at = () => page.evaluate(() => Math.round(scrollY));
-	const swipe = async (y: number) => {
-		if (browserName !== 'chromium') return page.mouse.wheel(0, 300);
-		const phone = await page.context().newCDPSession(page);
-		const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', by = 0) =>
-			phone.send('Input.dispatchTouchEvent', {
-				type,
-				touchPoints: type === 'touchEnd' ? [] : [{ x: 200, y: y - by }]
-			});
-		await touch('touchStart');
-		for (let by = 0; by <= 200; by += 20) await touch('touchMove', by);
+	test.skip(browserName !== 'chromium', 'Playwright cannot swipe in Safari');
+	const phone = await page.context().newCDPSession(page);
+	const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: { x: number; y: number }[]) =>
+		phone.send('Input.dispatchTouchEvent', { type, touchPoints });
+	const swipe = async (from: number) => {
+		await touch('touchStart', { x: 200, y: from });
+		for (let by = 0; by <= 200; by += 20) await touch('touchMove', { x: 200, y: from - by });
 		await touch('touchEnd');
+		await page.waitForTimeout(300);
+		return page.evaluate(() => Math.round(scrollY));
 	};
 	await signIn(page, '/recipe/Roggenquarkbrot');
-	const more = page.getByRole('button', { name: 'More about this recipe' });
-	await more.click();
-	const start = await at();
+	await press(page, 'More about this recipe');
 	const height = page.viewportSize()!.height;
-	for (const y of [height / 3, height - 20]) await swipe(y);
-	await page.waitForTimeout(500);
-	expect(await at()).toBe(start);
+	expect(await swipe(height / 3)).toBe(0);
+	expect(await swipe(height - 20)).toBe(0);
 
-	// From one sheet to the next and back to where one was
+	await page.keyboard.press('Escape');
+	expect(await swipe(height / 2)).toBeGreaterThan(0);
+});
+
+test('closing a sheet leads back to where one was', async ({ page }) => {
+	await signIn(page, '/recipe/Roggenquarkbrot');
+	await press(page, 'More about this recipe');
 	await press(page, 'Pictures');
 	await press(page, 'Done');
 	await expect(page.getByRole('dialog')).toHaveCount(0);
-	await expect(more).toBeFocused();
-	await swipe(height / 2);
-	await expect.poll(at).toBeGreaterThan(start);
+	await expect(page.getByRole('button', { name: 'More about this recipe' })).toBeFocused();
 });
 
 test('two people change the same recipe', async ({ page }) => {
