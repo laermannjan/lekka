@@ -175,10 +175,10 @@ test('one unreadable recipe does not spoil the next', () => {
 
 test('the example recipes are fine, and typical mistakes are named', () => {
 	for (const name of ['Erdkruste', 'Kartoffelsuppe', 'Roggenquarkbrot', 'Gefüllte Paprika', 'Pfannkuchen']) {
-		assert.deepEqual(check(read(file(name))), [], name);
+		assert.deepEqual(check(read(file(name))), { missing: [], advice: [] }, name);
 	}
-	const problems = (text: string) => check(read(`---\ntitle: X\nservings: 1\n---\n${text}`));
-	assert.equal(check(read('')).length, 3);
+	const problems = (text: string) => check(read(`---\ntitle: X\nservings: 1\n---\n${text}`)).advice;
+	assert.equal(check(read('')).missing.length, 2);
 	assert.match(problems('~{5%min} braten, ~{10%min} ruhen.')[0], /several times/);
 	for (const amount of ['1,5%kg', '200g', '½%TL']) {
 		assert.match(problems(`@Mehl{${amount}}`)[0], /Mehl will not be converted/, amount);

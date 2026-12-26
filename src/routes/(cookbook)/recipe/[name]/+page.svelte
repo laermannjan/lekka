@@ -232,6 +232,7 @@
 		align-items: baseline;
 		gap: 6px;
 		margin-top: 14px;
+		font-size: var(--aside);
 	}
 
 	main {
@@ -249,6 +250,10 @@
 		min-height: 55px;
 		padding-top: 10px;
 	}
+	/* Above the steps in every size, because their headings belong to it */
+	h2 {
+		font-size: calc(var(--title) + 4px);
+	}
 	li,
 	section,
 	footer {
@@ -263,6 +268,7 @@
 	}
 	section p {
 		margin-top: 10px;
+		font-size: var(--label);
 	}
 	@media (min-width: 960px) {
 		.page {

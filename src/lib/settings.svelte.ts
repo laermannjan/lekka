@@ -62,7 +62,7 @@ export const COLORS: Record<Color, Text> = {
 	green: 'Green'
 };
 export const OTHERS: { name: 'size' | 'open' | 'look'; title: Text; values: Record<string, Text> }[] = [
-	{ name: 'size', title: 'Size of the steps', values: { small: 'Small', normal: 'Normal', large: 'Large' } },
+	{ name: 'size', title: 'Font size', values: { small: 'Small', normal: 'Normal', large: 'Large' } },
 	{ name: 'open', title: 'Open recipes as', values: { full: 'Full text', brief: 'In short' } },
 	{ name: 'look', title: 'Light or dark', values: { auto: 'Automatic', light: 'Light', dark: 'Dark' } }
 ];

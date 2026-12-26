@@ -13,7 +13,8 @@ const GERMAN = {
 	'with {food}': 'mit {food}',
 	'{done} of {all} steps done': '{done} von {all} Schritten erledigt',
 	'The unfinished recipe was replaced': 'Das angefangene Rezept wurde ersetzt',
-	'Write “{title}”': '„{title}“ neu schreiben',
+	'New recipe “{title}”': '„{title}“ als neues Rezept',
+	'No recipes yet.': 'Noch keine Rezepte.',
 
 	// A recipe
 	serving: 'Portion',
@@ -77,6 +78,7 @@ const GERMAN = {
 	// Its pictures
 	'Finished dish': 'Fertiges Gericht',
 	Remove: 'Entfernen',
+	Done: 'Fertig',
 	'Picture added': 'Bild hinzugefügt',
 	'Picture removed': 'Bild entfernt',
 	'This picture cannot be read.': 'Dieses Bild lässt sich nicht lesen.',
@@ -95,7 +97,12 @@ const GERMAN = {
 	Time: 'Zeit',
 	Note: 'Notiz',
 	'First step': 'Erster Schritt',
-	'{steps} steps, {foods} ingredients, {tools} tools': '{steps} Schritte, {foods} Zutaten, {tools} Geräte',
+	step: 'Schritt',
+	steps: 'Schritte',
+	ingredient: 'Zutat',
+	ingredients: 'Zutaten',
+	tool: 'Gerät',
+	tools: 'Geräte',
 	'Changes dropped': 'Änderungen verworfen',
 	'Not saved. Is there a connection? The text stays on this device.':
 		'Nicht gespeichert. Gibt es eine Verbindung? Der Text bleibt auf diesem Gerät.',
@@ -148,7 +155,7 @@ const GERMAN = {
 	Green: 'Grün',
 	'In a box': 'Im Kästchen',
 	'Coloured in the short version, too': 'Auch in der Kurzfassung farbig',
-	'Size of the steps': 'Schrift in den Schritten',
+	'Font size': 'Schriftgröße',
 	Small: 'Klein',
 	Normal: 'Normal',
 	Large: 'Groß',

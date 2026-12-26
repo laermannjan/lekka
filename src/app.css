@@ -30,6 +30,10 @@
 
 	--text: 18px;
 	--title: 22px;
+	/* Everything else one reads while cooking grows along, but never shrinks */
+	--label: max(17px, var(--text) - 1px);
+	--aside: max(15px, var(--text) - 3px);
+	--fine: max(14px, var(--text) - 4px);
 }
 
 /* The settings that are nothing but looks */

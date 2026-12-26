@@ -260,6 +260,38 @@ test('everybody decides how a recipe looks', async ({ page }) => {
 	await expect(sample).toContainText('50 g sourdough (ripe) and 285 g water (about 50 °C) in a bowl');
 });
 
+test('a sheet keeps the page behind it still', async ({ page, browserName }) => {
+	const at = () => page.evaluate(() => Math.round(scrollY));
+	const swipe = async (y: number) => {
+		if (browserName !== 'chromium') return page.mouse.wheel(0, 300);
+		const phone = await page.context().newCDPSession(page);
+		const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', by = 0) =>
+			phone.send('Input.dispatchTouchEvent', {
+				type,
+				touchPoints: type === 'touchEnd' ? [] : [{ x: 200, y: y - by }]
+			});
+		await touch('touchStart');
+		for (let by = 0; by <= 200; by += 20) await touch('touchMove', by);
+		await touch('touchEnd');
+	};
+	await signIn(page, '/recipe/Roggenquarkbrot');
+	const more = page.getByRole('button', { name: 'More about this recipe' });
+	await more.click();
+	const start = await at();
+	const height = page.viewportSize()!.height;
+	for (const y of [height / 3, height - 20]) await swipe(y);
+	await page.waitForTimeout(500);
+	expect(await at()).toBe(start);
+
+	// From one sheet to the next and back to where one was
+	await press(page, 'Pictures');
+	await press(page, 'Done');
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(more).toBeFocused();
+	await swipe(height / 2);
+	await expect.poll(at).toBeGreaterThan(start);
+});
+
 test('two people change the same recipe', async ({ page }) => {
 	await signIn(page, '/recipe/Kartoffelsuppe/edit');
 	const editor = text(page);
@@ -301,6 +333,21 @@ test('writing, losing and getting back a recipe', async ({ page }) => {
 	await press(page, 'Undo');
 	await expect(page.getByRole('link', { name: /Lentil/ })).toBeVisible();
 	expect(load('Lentil Curry')).toContain('@lentils{200%g} cook.');
+});
+
+test('nobody is corrected before having written anything', async ({ page }) => {
+	await signIn(page, '/new');
+	const hints = page.getByText(/There is no/);
+	await expect(text(page)).toBeFocused();
+	await page.keyboard.type('Soup');
+	await expect(text(page)).toHaveValue(/^title: Soup$/m);
+	await expect(hints).toHaveCount(0);
+
+	await text(page).press('Control+End');
+	await page.keyboard.type('Simmer @water{1%l}.');
+	await expect(page.getByText('1 step, 1 ingredient, 0 tools')).toBeVisible();
+	await text(page).fill('Simmer.');
+	await expect(hints).toHaveCount(2);
 });
 
 test('nothing that was typed gets lost', async ({ page }) => {
@@ -482,6 +529,10 @@ test('odd files and long names', async ({ page }) => {
 	await page.getByRole('link', { name: /Zwetschgenstreuselkuchen/ }).click();
 	const title = page.getByRole('heading', { name: 'Zwetschgenstreuselkuchen' });
 	expect(await title.evaluate((h1) => h1.scrollWidth <= h1.clientWidth)).toBe(true);
+
+	// Without a heading, there is nothing shorter than the text
+	await press(page, 'In short');
+	await expect(page.getByText('backen.')).toBeVisible();
 
 	// A tap between two buttons is not a tap beside the sheet
 	await press(page, /Zwetschgen, 1.25/);

@@ -22,7 +22,7 @@
 </script>
 
 <span
-	class={[font, { tinted, box }]}
+	class={[font, { tinted, box, whole: kind === 'time' }]}
 	style:color="var(--{color})"
 	style:background={box ? `var(--${color}-box)` : null}
 >
@@ -45,6 +45,9 @@
 	.italic {
 		font-weight: 400;
 		font-style: italic;
+	}
+	.whole {
+		white-space: nowrap;
 	}
 	.box {
 		padding: 1px 6px;

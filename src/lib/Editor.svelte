@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { Conflict, fileName, saveRecipe, type Stored } from './api.ts';
 	import { change, reload } from './change.ts';
@@ -41,6 +42,18 @@
 
 	const result = $derived(read(text));
 	const problems = $derived(check(result));
+	/** Whoever has only thought of a title has done nothing wrong yet. */
+	const withoutTitle = (text: string) => text.replace(/^title:.*$/m, '');
+	const started = $derived(name !== null || withoutTitle(text) !== withoutTitle(template));
+
+	onMount(() => {
+		if (recipe) return;
+		field.focus();
+		const title = text.indexOf('title: ') + 'title: '.length;
+		if (!result.title && text.startsWith('---')) field.setSelectionRange(title, title);
+	});
+
+	const count = (number: number, one: Text, many: Text) => `${number} ${t(number === 1 ? one : many)}`;
 
 	function keep() {
 		draft.current = { text, base };
@@ -140,25 +153,24 @@
 		{/each}
 	</div>
 
-	<!-- svelte-ignore a11y_autofocus (writing is all there is to do here) -->
 	<textarea
 		bind:this={field}
 		bind:value={text}
 		oninput={keep}
 		readonly={saving}
-		autofocus={!recipe}
 		spellcheck="false"
 		aria-label={t('Recipe as text')}></textarea>
 
 	<div aria-live="polite">
-		<p class="quiet">
-			{t('{steps} steps, {foods} ingredients, {tools} tools', {
-				steps: result.steps.length,
-				foods: result.foods.length,
-				tools: result.tools.length
-			})}
-		</p>
-		{#each problems as problem}<p class="problem">{problem}</p>{/each}
+		{#if started}
+			<p class="quiet">
+				{count(result.steps.length, 'step', 'steps')},
+				{count(result.foods.length, 'ingredient', 'ingredients')},
+				{count(result.tools.length, 'tool', 'tools')}
+			</p>
+			{#each problems.missing as text}<p class="quiet missing">{text}</p>{/each}
+			{#each problems.advice as text}<p class="quiet">{text}</p>{/each}
+		{/if}
 	</div>
 </main>
 
@@ -166,9 +178,17 @@
 	main {
 		padding-bottom: 60px;
 	}
-	.buttons {
+	/* Saving stays in reach, however long the recipe is */
+	nav {
 		position: sticky;
 		top: 0;
+		z-index: 1;
+		background: var(--bg);
+	}
+	.buttons {
+		position: sticky;
+		top: 52px;
+		z-index: 1;
 		display: flex;
 		gap: 6px;
 		padding: 8px 0;
@@ -194,11 +214,13 @@
 		line-height: 1.6;
 		resize: none;
 		field-sizing: content;
+		outline-offset: -2px;
 	}
-	.problem {
+	.quiet + .quiet {
 		margin-top: 4px;
+	}
+	.missing {
 		color: var(--red);
-		font-size: 15px;
 	}
 	section {
 		margin: 8px 0 12px;

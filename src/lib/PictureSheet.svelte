@@ -74,9 +74,16 @@
 			</li>
 		{/each}
 	</ul>
+	<button class="act main" onclick={onclose}>{t('Done')}</button>
 </Sheet>
 
 <style>
+	/* In sight, however many steps there are */
+	.main {
+		position: sticky;
+		bottom: 12px;
+		box-shadow: 0 0 0 12px var(--bg);
+	}
 	li {
 		display: flex;
 		align-items: center;

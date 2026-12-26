@@ -34,11 +34,12 @@
 			onclose();
 		}
 		// Before leaving, because a new version of Lekka waits as long as there is something to take back
-		tell(t('{title} deleted', { title }), async () => {
+		const restore = async () => {
 			await saveRecipe(name, text, null);
 			await back();
 			await reload();
-		});
+		};
+		tell(t('{title} deleted', { title }), restore, 30_000);
 		await goto('/', { invalidate: [RECIPES] });
 	}
 </script>
@@ -52,7 +53,9 @@
 </Sheet>
 
 <style>
+	/* On its own, so that nobody hits it by accident */
 	.remove {
+		margin-top: 24px;
 		color: var(--red);
 	}
 </style>

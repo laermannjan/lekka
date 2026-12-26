@@ -62,16 +62,19 @@
 		column-gap: 14px;
 		align-items: center;
 		padding: 9px 0;
+		font-size: var(--label);
 		cursor: pointer;
 	}
 	button {
 		position: relative;
 		min-height: 34px;
-		padding: 0 9px;
-		border-radius: 7px;
-		background: var(--field);
 		font-weight: 600;
 		white-space: nowrap;
+	}
+	/* Looks like the number of servings, because a tap does the same */
+	label:not(.done) button {
+		text-decoration: underline dotted var(--soft) 1.5px;
+		text-underline-offset: 5px;
 	}
 	/* Easier to hit than it looks */
 	button::after {
@@ -84,9 +87,8 @@
 		display: flex;
 		justify-content: space-between;
 		gap: 12px;
-		padding-right: 9px;
 		color: var(--soft);
-		font-size: 14px;
+		font-size: var(--fine);
 	}
 	.done {
 		color: var(--soft);

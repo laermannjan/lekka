@@ -101,11 +101,12 @@
 			<li>
 				<a href="/new?title={encodeURIComponent(query.trim())}">
 					<span class="tile">+</span>
-					<strong>{t('Write “{title}”', { title: query.trim() })}</strong>
+					<strong>{t('New recipe “{title}”', { title: query.trim() })}</strong>
 				</a>
 			</li>
 		{/if}
 	</ul>
+	{#if !data.entries.length}<p class="quiet">{t('No recipes yet.')}</p>{/if}
 	{#if data.unreadable.length}
 		<p class="quiet">{t('These files cannot be read: {files}', { files: data.unreadable.join(', ') })}</p>
 	{/if}

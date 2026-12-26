@@ -18,6 +18,8 @@
 	let { step, brief = false, picture, done = $bindable(false) }: Props = $props();
 
 	const { place, joined } = $derived(settings.current);
+	/** Without a heading, the text is all that says what to do. */
+	const short = $derived(brief && !!step.title);
 	const asList = $derived(place === 'list');
 	const timers = $derived(step.parts.filter((part) => part.kind === 'timer'));
 	const needed = $derived(
@@ -28,7 +30,7 @@
 </script>
 
 {#snippet timer(text: string)}
-	<Mark kind="time" where={brief ? 'brief' : 'text'}>{text.replaceAll(' ', '\u00a0')}</Mark>
+	<Mark kind="time" where={short ? 'brief' : 'text'}>{text.replaceAll(' ', '\u00a0')}</Mark>
 {/snippet}
 
 <label class={{ done, brief }}>
@@ -36,10 +38,10 @@
 	<div>
 		<div class="top">
 			<h3 id="step-{step.number}"><i>{step.number}</i>{step.title}</h3>
-			{#if brief}{#each timers as { text }}{@render timer(text)}{/each}{/if}
+			{#if short}{#each timers as { text }}{@render timer(text)}{/each}{/if}
 		</div>
 
-		{#if (brief || asList) && needed.length}
+		{#if (short || asList) && needed.length}
 			<ul>
 				{#each needed as { kind, name, optional, amount, state }}
 					<li>
@@ -59,7 +61,7 @@
 			</ul>
 		{/if}
 
-		{#if !brief}
+		{#if !short}
 			<p class="text">
 				{#each step.parts as part}
 					{#if part.kind === 'text'}<Words text={part.text} where="text" />
@@ -87,11 +89,11 @@
 	input {
 		margin-top: 2px;
 	}
-	/* Everything fades alike, from a stronger text, so that it stays readable and the colours can be told apart */
+	/* All text is alike, and everything fades so little that a time can still be read */
 	.done > div {
-		--dim: var(--ink);
-		--soft: var(--ink);
-		opacity: 0.6;
+		--ink: var(--dim);
+		--soft: var(--dim);
+		opacity: 0.82;
 	}
 
 	.top {
@@ -134,14 +136,13 @@
 	.note {
 		margin-top: 10px;
 		color: var(--soft);
-		font-size: 15px;
+		font-size: var(--aside);
 	}
 
 	ul {
 		margin: 6px 0 12px;
-		padding-right: 9px;
 		color: var(--soft);
-		font-size: 15px;
+		font-size: var(--aside);
 		line-height: 1.6;
 	}
 	li {
@@ -159,12 +160,12 @@
 	}
 	li small {
 		color: var(--soft);
-		font-size: 14px;
+		font-size: var(--fine);
 	}
 	/* The list is all there is, so it is as clear as the text would be */
 	.brief ul {
 		margin: 8px 0 0;
 		color: var(--dim);
-		font-size: 17px;
+		font-size: var(--label);
 	}
 </style>
