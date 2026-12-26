@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { connect, createServer, type Socket } from 'node:net';
 
 /**
@@ -14,10 +15,29 @@ export function lose(requests: RegExp | null) {
 	waiting.clear();
 }
 
+/** Whether there is a newer Lekka. To a browser, that is a service worker with other contents. */
+let newer = false;
+
+export function release(another: boolean) {
+	newer = another;
+}
+
+function newerWorker(): string {
+	const script = `${readFileSync('build/client/service-worker.js', 'utf8')}\n// newer`;
+	const head = [
+		'HTTP/1.1 200 OK',
+		'content-type: text/javascript',
+		`content-length: ${Buffer.byteLength(script)}`
+	];
+	return `${head.join('\r\n')}\r\n\r\n${script}`;
+}
+
 export const network = createServer((browser) => {
 	const server = connect(4182, 'localhost');
 	browser.on('data', (data) => {
-		if (lost?.test(data.toString('latin1').split('\r\n')[0])) waiting.add(browser);
+		const request = data.toString('latin1').split('\r\n')[0];
+		if (newer && request.startsWith('GET /service-worker.js')) return browser.write(newerWorker());
+		if (lost?.test(request)) waiting.add(browser);
 		server.write(data);
 	});
 	server.on('data', (data) => {

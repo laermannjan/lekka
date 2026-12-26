@@ -42,7 +42,8 @@ a recipe and overwriting it. This holds as long as only one Lekka writes to a fo
 change files at any time, and Lekka will notice.
 
 An open app starts with what the device saw last and asks the server right after. After an update of Lekka,
-a device therefore shows the old version once more and the new one from the next start.
+a device therefore shows the old version once more. It fetches the new one meanwhile, and starts it as soon as
+somebody goes to another screen.
 
 ## What to keep to
 

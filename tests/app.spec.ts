@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { SignJWT } from 'jose';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { lose, network } from './network.ts';
+import { lose, network, release } from './network.ts';
 
 const file = (name: string) => `.test/${name}.cook`;
 const load = (name: string) => readFileSync(file(name), 'utf8');
@@ -10,6 +10,7 @@ test.beforeAll(() => new Promise<void>((done) => network.listen(4180, done)));
 test.afterAll(() => void network.close());
 test.beforeEach(() => {
 	lose(null);
+	release(false);
 	rmSync('.test', { recursive: true, force: true });
 	cpSync('tests/recipes', '.test', { recursive: true });
 });
@@ -335,8 +336,8 @@ test('nothing that was typed gets lost', async ({ page }) => {
 	await press(page, 'Save');
 	await expect(text(page)).not.toBeEditable();
 	await expect.poll(() => existsSync(file('Unfinished'))).toBe(true);
-	lose(null);
 	await page.reload();
+	lose(null);
 	await press(page, 'Save');
 	await expect(page.getByRole('heading', { name: 'Unfinished' })).toBeVisible();
 });
@@ -388,6 +389,39 @@ test('what is saved stays on the screen, and a stuck network keeps nobody waitin
 	await expect(page.getByText('No connection')).toBeVisible({ timeout: 10_000 });
 	await amount(page, 'Milch', '300 ml');
 	expect(load('Pfannkuchen')).toContain('@Milch{300%ml}');
+});
+
+test('an app that stays open goes on with the new version after an update', async ({ page }) => {
+	const sameStart = () => page.evaluate(() => 'sameStart' in window);
+	await signIn(page);
+	await copied(page);
+	await page.evaluate(() => void Object.assign(window, { sameStart: true }));
+	await page.getByRole('link', { name: /Pfannkuchen/ }).click();
+	await expect(page.getByRole('heading', { name: 'Pfannkuchen', level: 1 })).toBeVisible();
+	// Browsers look for a new version themselves, but only shortly after a start
+	await page.waitForTimeout(3000);
+	expect(await sameStart()).toBe(true);
+
+	const arrived = page.evaluate(
+		() =>
+			new Promise<void>((done) =>
+				navigator.serviceWorker.addEventListener('controllerchange', () => done(), { once: true })
+			)
+	);
+	release(true);
+	await lookAgain(page);
+	await arrived;
+
+	// It waits as long as there is something to take back
+	await press(page, 'More about this recipe');
+	await press(page, 'Delete');
+	await expect(page.getByRole('link', { name: /Erdkruste/ })).toBeVisible();
+	expect(await sameStart()).toBe(true);
+	await press(page, 'Undo');
+	await page.getByRole('link', { name: /Pfannkuchen/ }).click();
+	await page.waitForEvent('load');
+	await expect(page.getByRole('heading', { name: 'Pfannkuchen', level: 1 })).toBeVisible();
+	expect(await sameStart()).toBe(false);
 });
 
 test('taking something back works as soon as there is a connection', async ({ page, context }) => {

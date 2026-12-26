@@ -5,6 +5,7 @@
 	import { language } from '#lib/language.ts';
 	import Notice from '#lib/Notice.svelte';
 	import { settings } from '#lib/settings.svelte.ts';
+	import { keepUpToDate } from '#lib/update.ts';
 
 	let { children } = $props();
 
@@ -15,6 +16,7 @@
 	});
 
 	onMount(() => void reload());
+	keepUpToDate();
 </script>
 
 {@render children()}
