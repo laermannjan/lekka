@@ -92,8 +92,8 @@ test('from signing in to cooking without a connection', async ({ page, context }
 
 	await copied(page);
 	await context.setOffline(true);
+	await expect(page.getByText('No connection')).toBeVisible();
 	await page.reload();
-
 	await expect(page.getByText('No connection')).toBeVisible();
 	await expect(firstStep).toBeChecked();
 	await press(page, 'Reset');

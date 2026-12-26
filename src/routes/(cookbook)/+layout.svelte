@@ -12,7 +12,7 @@
 	}
 </script>
 
-<svelte:window ononline={refresh} />
+<svelte:window ononline={refresh} onoffline={refresh} />
 <svelte:document onvisibilitychange={refresh} />
 
 {#if data.copied}
