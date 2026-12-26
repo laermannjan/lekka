@@ -1,4 +1,3 @@
-import { onMount } from 'svelte';
 import { afterNavigate, beforeNavigate } from '$app/navigation';
 import { notice } from './notice.svelte.ts';
 
@@ -13,10 +12,6 @@ export function keepUpToDate() {
 	/** The service worker brings the new version. The very first one belongs to this version. */
 	let controlled = !!worker.controller;
 	let outdated = false;
-	const change = () => {
-		outdated = controlled;
-		controlled = true;
-	};
 	const look = () => {
 		if (document.visibilityState !== 'visible') return;
 		// Without a connection, there is a next time
@@ -26,14 +21,11 @@ export function keepUpToDate() {
 			.catch(() => {});
 	};
 
-	onMount(() => {
-		worker.addEventListener('controllerchange', change);
-		document.addEventListener('visibilitychange', look);
-		return () => {
-			worker.removeEventListener('controllerchange', change);
-			document.removeEventListener('visibilitychange', look);
-		};
+	worker.addEventListener('controllerchange', () => {
+		outdated = controlled;
+		controlled = true;
 	});
+	document.addEventListener('visibilitychange', look);
 	afterNavigate(look);
 	beforeNavigate(({ to, willUnload }) => {
 		// A message would be lost, and with it the way to take something back

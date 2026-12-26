@@ -100,7 +100,7 @@ export class Cookbook {
 	}
 
 	savePicture(file: string, data: Uint8Array): void {
-		if (!typeOf(file)) throw new Error(`not a picture: ${file}`);
+		if (!typeOf(file) || !data.length) throw new Error(`not a picture: ${file}`);
 		this.#write(join(this.folder, inside(file)), data);
 		// "Soup.png" makes way for "Soup.jpg"
 		const name = basename(file, extname(file));

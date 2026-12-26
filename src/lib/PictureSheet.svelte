@@ -16,10 +16,13 @@
 	/** The number of the place that is waiting for its picture */
 	let busy = $state<number | null>(null);
 
-	async function add(number: number, { files }: HTMLInputElement) {
-		if (!files?.length) return;
+	async function add(number: number, input: HTMLInputElement) {
+		const photo = input.files?.[0];
+		// Otherwise, choosing the same one again would not count as a change
+		input.value = '';
+		if (!photo) return;
 		busy = number;
-		const picture = await shrink(files[0]).catch(() => null);
+		const picture = await shrink(photo).catch(() => null);
 		if (picture) {
 			await change(t('Picture added'), () => setPicture(entry.name, number, picture, entry.pictures[number]));
 		} else {

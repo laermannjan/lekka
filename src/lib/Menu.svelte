@@ -29,15 +29,17 @@
 			back = await rescue(Object.values(pictures));
 			await removeRecipe(entry);
 		} catch {
-			onclose();
 			return tellNotChanged();
+		} finally {
+			onclose();
 		}
-		await goto('/', { invalidate: [RECIPES] });
+		// Before leaving, because a new version of Lekka waits as long as there is something to take back
 		tell(t('{title} deleted', { title }), async () => {
 			await saveRecipe(name, text, null);
 			await back();
 			await reload();
 		});
+		await goto('/', { invalidate: [RECIPES] });
 	}
 </script>
 
