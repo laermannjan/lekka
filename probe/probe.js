@@ -2,6 +2,8 @@
 	const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	const log = (m) => fetch('/probe-log?' + encodeURIComponent(m)).catch(() => {});
 	const id = Math.random().toString(36).slice(2, 6);
+	const original = console.error;
+	console.error = (...all) => { log(`[${id}] CONSOLE ${all.map((e) => (e?.stack ? `${e.name}: ${e.message} @ ${e.stack.split('\n').slice(0, 2).join(' < ')}` : String(e))).join(' ').slice(0, 400)}`); original(...all); };
 	addEventListener('error', (e) => log(`[${id}] ERROR ${e.message}`));
 	addEventListener('unhandledrejection', (e) => log(`[${id}] REJECTED ${e.reason?.name} ${e.reason?.message}`));
 	addEventListener('pageshow', (e) => log(`[${id}] pageshow persisted=${e.persisted}`));
@@ -10,7 +12,7 @@
 	const button = (re) => [...document.querySelectorAll('button')].find((b) => re.test(b.getAttribute('aria-label') ?? b.textContent) && b.offsetParent);
 	async function menu() {
 		const more = button(/More about this recipe|Mehr zu diesem Rezept/);
-		if (!more) return 'no menu here: ' + document.body.innerText.slice(0, 80).replace(/\s+/g, ' ');
+		if (!more) return 'no menu here: ' + (document.body?.innerText ?? '').slice(0, 80).replace(/\s+/g, ' ');
 		more.click(); await wait(300);
 		return button(/^(Pictures|Bilder)$/) ? 'NEW' : 'old';
 	}
