@@ -75,7 +75,7 @@ export async function shrink(photo: Blob): Promise<Blob> {
 	const image = new Image();
 	image.src = URL.createObjectURL(photo);
 	try {
-		await image.decode();
+		await new Promise((done, failed) => Object.assign(image, { onload: done, onerror: failed }));
 	} finally {
 		URL.revokeObjectURL(image.src);
 	}

@@ -64,13 +64,18 @@ async function fromApp(request: RequestInfo): Promise<Response> {
 	return (await cache.match(request)) ?? fetch(request);
 }
 
+/** Lekka works without a copy as well, for example when the phone has no space left for one. */
+function keep(copies: Cache, request: RequestInfo, response: Response): Promise<void> {
+	return copies.put(request, response).catch(() => {});
+}
+
 /** An address always leads to the same picture, so nobody has to ask for one that is here. */
 async function picture(request: Request): Promise<Response> {
 	const copies = await caches.open(COPIES);
 	const copy = await copies.match(request);
 	if (copy) return copy;
 	const response = await fetch(request);
-	if (response.ok) await copies.put(request, response.clone());
+	if (response.ok) await keep(copies, request, response.clone());
 	return response;
 }
 
@@ -79,7 +84,7 @@ async function fresh(event: FetchEvent): Promise<Response> {
 	const copies = await caches.open(COPIES);
 	const answer = fetch(event.request).then(async (response) => {
 		if (response.status >= 500) throw new Error('the server is not well');
-		if (response.ok) await copies.put(event.request, response.clone());
+		if (response.ok) await keep(copies, event.request, response.clone());
 		return response;
 	});
 	event.waitUntil(answer.catch(() => {}));
@@ -111,6 +116,10 @@ async function saved(request: Request): Promise<Response> {
 	const recipes = before.filter(({ name }) => address !== `/api/recipes/${encodeURIComponent(name)}`);
 	if (recipe.name) recipes.push(recipe as Stored);
 	const { headers } = copy;
-	await copies.put('/api/recipes', new Response(JSON.stringify({ ...rest, recipes, pictures }), { headers }));
+	await keep(
+		copies,
+		'/api/recipes',
+		new Response(JSON.stringify({ ...rest, recipes, pictures }), { headers })
+	);
 	return response;
 }

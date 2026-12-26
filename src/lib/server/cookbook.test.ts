@@ -157,4 +157,5 @@ test('there is one picture for each place, and its stamp changes with it', () =>
 	draw({ 'Suppe.png': 'älter' });
 	assert.notEqual(cookbook.pictures()['Suppe.png'], stamp);
 	assert.throws(() => draw({ 'Suppe.cook': 'x' }), /not a picture/);
+	assert.throws(() => draw({ 'Suppe.png': '' }), /not a picture/);
 });
