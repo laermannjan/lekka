@@ -162,8 +162,10 @@
 	/** From here on, saving replaces what the other person saved. */
 	function settle(choice: 'mine' | 'theirs') {
 		if (choice === 'theirs' && theirs) text = theirs.text;
+		// The fields for the amounts start anew with it
 		base = theirs;
 		theirs = null;
+		wrong = false;
 		keep();
 	}
 </script>
