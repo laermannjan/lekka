@@ -29,6 +29,7 @@ final class Swipe: XCTestCase {
 		say("check mark"); press("Umrechnen"); shot("4-done")
 		say("edit"); press("Bearbeiten"); shot("5-edit")
 		say("a field low on the screen"); at(0.68, name_.hasPrefix("safari") ? 0.72 : 0.78).tap(); sleep(4); shot("6-field"); type("77"); shot("7-field-typed")
+		say("another field above"); at(0.68, 0.24).tap(); sleep(3); shot("7b-other")
 		say("save"); press("Speichern"); shot("8-saved")
 	}
 	func write() {

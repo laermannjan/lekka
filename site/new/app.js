@@ -325,7 +325,9 @@ $('figures').addEventListener('input',()=>{
   }
   $('text').value=text;inspect();if(wrong)$('store').disabled=true;
 });
-$('figures').addEventListener('focusin',e=>{if(e.target.select)e.target.select()});
+/* Mit Bildschirmtastatur kommt das Feld in die Mitte der Liste. Dann muss das iPhone die Seite nicht schieben, und Speichern bleibt im Bild. */
+const middle=x=>{const r=x.getBoundingClientRect();return r.top+r.height/2};
+$('figures').addEventListener('focusin',e=>{if(!e.target.select)return;e.target.select();if(matchMedia('(pointer:coarse)').matches)$('figures').scrollTop+=middle(e.target)-middle($('figures'))});
 $('figures').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const all=[...$('figures').querySelectorAll('input')],next=all[all.indexOf(e.target)+1];e.preventDefault();if(next)next.focus();else e.target.blur()});
 function present(mode){
   $('write').dataset.mode=mode;$('toFigures').setAttribute('aria-pressed',mode==='figures');$('toText').setAttribute('aria-pressed',mode==='text');
