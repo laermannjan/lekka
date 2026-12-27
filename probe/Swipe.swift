@@ -21,28 +21,36 @@ final class Swipe: XCTestCase {
 	func start() { continueAfterFailure = true; safari.activate(); sleep(10) }
 	func field(_ label: String) -> XCUIElement { safari.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch }
 
+	/* Safari shows a tip on its first start. A tap on the heading takes it away. */
+	func quiet() { at(0.3, 0.115).tap(); sleep(2) }
+	func press(_ label: String) {
+		let b = safari.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+		if b.waitForExistence(timeout: 8) { b.tap() } else { say("NOT FOUND: \(label)") }
+		sleep(2)
+	}
+
 	func test1Search() {
-		start(); shot("1-list")
-		say("tap the search"); at(0.4, 0.86).tap()
-		sleep(4); shot("2-search")
-		say("type"); safari.typeText("sal"); sleep(2); shot("3-search-typed")
-		say("swipe the hits"); swipe(0.45, 0.25); shot("4-search-swiped")
+		start(); quiet(); shot("1-list")
+		say("tap the search"); at(0.4, 0.843).tap(); sleep(4); shot("2-search")
+		if !safari.keyboards.firstMatch.exists { say("no keyboard, once more"); at(0.4, 0.843).tap(); sleep(4); shot("2-search") }
+		say("type"); if safari.keyboards.firstMatch.exists { safari.typeText("sal"); sleep(2); shot("3-search-typed"); say("swipe the hits"); swipe(0.45, 0.25); shot("4-search-swiped") }
 	}
 
 	func test2Amount() {
-		start(); shot("5-recipe")
-		say("tap an amount"); tap("Menge Roggenvollkornmehl"); sleep(2); shot("6-amount")
-		say("type 600"); safari.typeText("600"); sleep(1); shot("7-typed")
-		say("tap Nur diese Zutat and back"); tap("Nur diese Zutat"); tap("Ganzes Rezept"); shot("8-choice")
-		say("OK in the bar"); tap("Übernehmen"); shot("9-done")
-		say("again, with the check mark above the keyboard"); tap("Menge Roggenvollkornmehl"); safari.typeText("300"); sleep(1); at(0.9, 0.585).tap(); sleep(3); shot("10-checkmark")
-		say("again, and tap beside"); tap("Menge Roggenvollkornmehl"); safari.typeText("900"); sleep(1); at(0.35, 0.3).tap(); sleep(3); shot("11-beside")
+		start(); at(0.6, 0.23).tap(); sleep(2); shot("5-recipe")
+		say("tap an amount"); tap("Menge Salz"); shot("6-amount")
+		say("choose Nur diese Zutat"); press("Nur diese Zutat"); shot("7-only")
+		say("type 20 and OK"); safari.typeText("20"); sleep(1); tap("Übernehmen"); shot("8-done")
+		say("scroll down"); swipe(0.7, 0.2); shot("9-scrolled")
 	}
 
 	func test3Writing() {
-		start()
+		start(); at(0.5, 0.115).tap(); sleep(2)
 		say("tap into the text"); at(0.5, 0.42).tap(); sleep(4); shot("12-write")
-		say("type"); safari.typeText("Eine neue Zeile.\nUnd noch eine.\nUnd eine dritte.\nUnd eine vierte.\nUnd eine fuenfte."); sleep(2); shot("13-write-typed")
-		say("insert an ingredient from the bar"); tap("Zutat"); shot("14-inserted")
+		if !safari.keyboards.firstMatch.exists { say("no keyboard, once more"); at(0.5, 0.42).tap(); sleep(4); shot("12-write") }
+		if safari.keyboards.firstMatch.exists {
+			say("type"); safari.typeText("Eine neue Zeile.\nUnd noch eine.\nUnd eine dritte.\nUnd eine vierte.\nUnd eine fuenfte.\nUnd eine sechste."); sleep(2); shot("13-write-typed")
+			say("insert an ingredient from the bar"); press("Zutat"); shot("14-inserted")
+		}
 	}
 }
