@@ -8,12 +8,15 @@ U=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require
 defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
 xcrun simctl boot $U; xcrun simctl bootstatus $U -b >/dev/null
 xcodebuild build-for-testing -project probe/Try.xcodeproj -scheme Try -destination id=$U -derivedDataPath /tmp/dd 2>&1 | grep -E "error|BUILD" | head -20
+(cd app && npm ci --no-audit --no-fund >/dev/null 2>&1 && npx vite build 2>&1 | tail -1)
+cp -r app/tests/recipes /tmp/recipes
+(cd app && PORT=4190 RECIPES=/tmp/recipes node build) &
 node probe/serve.mjs &
 sleep 2
 mkdir -p /tmp/burst
-for t in test0Warm test8Figures test9SafariFigures:bearbeiten-roggenquarkbrot; do
+for t in test0Warm test1App test6SafariApp:recipe/Roggenquarkbrot; do
 	echo "=== $t"
-	case $t in *:*) xcrun simctl terminate $U com.apple.mobilesafari; sleep 2; xcrun simctl openurl $U "http://localhost:5010/new/#${t#*:}"; sleep 20;; esac
+	case $t in *:*) xcrun simctl terminate $U com.apple.mobilesafari; sleep 2; xcrun simctl openurl $U "http://localhost:5010/${t#*:}"; sleep 20;; esac
 	n=${t%%:*}; rm -f /tmp/on
 	case $n in *Edges*) touch /tmp/on; (sleep 25; while [ -f /tmp/on ]; do xcrun simctl io $U screenshot /tmp/burst/$n-$(date +%H%M%S)-$RANDOM.png >/dev/null 2>&1; done) & ;; esac
 	xcodebuild test-without-building -project probe/Try.xcodeproj -scheme Try -destination id=$U -derivedDataPath /tmp/dd -only-testing:Swipe/Swipe/$n > /tmp/t.log 2>&1
