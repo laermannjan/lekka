@@ -4,16 +4,9 @@
 	import Mark from './Mark.svelte';
 	import Mentioned from './Mentioned.svelte';
 	import type { Mention } from './recipe.ts';
-	import {
-		COLORS,
-		FONTS,
-		KINDS,
-		settings,
-		type Color,
-		type Kind,
-		type Settings,
-		type Style
-	} from './settings.svelte.ts';
+	import { COLORS, FONTS, KINDS, settings, type Kind, type Settings, type Style } from './settings.svelte.ts';
+	import Swatches from './Swatches.svelte';
+	import Switch from './Switch.svelte';
 
 	interface Props {
 		kind: Kind;
@@ -26,7 +19,6 @@
 	let { kind, example, food, onchange }: Props = $props();
 
 	const PLACES: Settings['place'][] = ['before', 'behind', 'brackets', 'list'];
-	const colors = Object.entries(COLORS) as [Color, (typeof COLORS)[Color]][];
 	const fonts = Object.keys(FONTS) as Style['font'][];
 
 	/** An amount that looks like its food has nothing of its own to choose. */
@@ -59,54 +51,38 @@
 					{#if place === 'list'}{t('As a list')}{:else}<Mentioned mention={food} {place} />{/if}
 				{/snippet}
 			</Choice>
-			<label>
-				<input type="checkbox" bind:checked={() => settings.current.joined, (joined) => choose({ joined })} />
+			<Switch on={settings.current.joined} onturn={(joined) => choose({ joined })}>
 				{t('Look like the ingredient')}
-			</label>
+			</Switch>
 		{/if}
 
 		{#if !joined}
 			<Choice title={t('Font')} values={fonts} chosen={style.font} onchoose={(font) => restyle({ font })}>
 				{#snippet label(font)}<span class={font}>{t(FONTS[font])}</span>{/snippet}
 			</Choice>
-			<fieldset>
-				<legend>{t('Colour')}: {t(COLORS[style.color])}</legend>
-				{#each colors as [color, name]}
-					<input
-						type="radio"
-						name="{kind}-color"
-						aria-label={t(name)}
-						style:background="var(--{color})"
-						checked={color === style.color}
-						onchange={() => restyle({ color })}
-					/>
-				{/each}
-			</fieldset>
-			<label>
-				<input type="checkbox" bind:checked={() => style.box, (box) => restyle({ box })} />
-				{t('In a box')}
-			</label>
+			<Swatches
+				title={t('Colour')}
+				colors={COLORS}
+				chosen={style.color}
+				onchoose={(color) => restyle({ color })}
+			/>
+			<Switch on={style.box} onturn={(box) => restyle({ box })}>{t('In a box')}</Switch>
 			{#if style.color !== 'none'}
-				<label>
-					<input type="checkbox" bind:checked={() => style.brief, (brief) => restyle({ brief })} />
+				<Switch on={style.brief} onturn={(brief) => restyle({ brief })}>
 					{t('Coloured in the short version, too')}
-				</label>
+				</Switch>
 			{/if}
 		{/if}
 	</div>
 </details>
 
 <style>
-	details {
-		border-bottom: 1px solid var(--line);
-	}
 	summary {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
 		gap: 14px;
 		min-height: 50px;
-		font-weight: 600;
 		list-style: none;
 		cursor: pointer;
 	}
@@ -115,20 +91,24 @@
 	}
 	.example {
 		color: var(--dim);
-		font-weight: 400;
 	}
 	.example::after {
-		content: '›';
+		content: '';
 		display: inline-block;
-		margin-left: 12px;
-		color: var(--soft);
-		rotate: 90deg;
+		width: 7px;
+		height: 7px;
+		margin: 0 2px 3px 14px;
+		border: solid var(--soft);
+		border-width: 0 1.5px 1.5px 0;
+		rotate: 45deg;
 	}
 	[open] .example::after {
-		rotate: -90deg;
+		margin-bottom: -1px;
+		rotate: 225deg;
 	}
-
 	div {
+		--under: var(--bg);
+		--over: light-dark(var(--field), color-mix(in srgb, var(--ink) 16%, var(--field)));
 		display: grid;
 		gap: 16px;
 		padding: 6px 0 20px;
@@ -138,39 +118,5 @@
 	}
 	.italic {
 		font-style: italic;
-	}
-	fieldset {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 9px;
-		margin: 0;
-		padding: 0;
-		border: 0;
-	}
-	legend {
-		margin-bottom: 8px;
-		padding: 0;
-	}
-	[type='radio'] {
-		width: 34px;
-		height: 34px;
-		margin: 0;
-		border: 4px solid var(--bg);
-		border-radius: 50%;
-		color: var(--dim);
-		appearance: none;
-		cursor: pointer;
-	}
-	[type='radio']:checked {
-		outline: 2px solid var(--ink);
-		outline-offset: 0;
-		border-radius: 50%;
-	}
-	label {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		min-height: 30px;
-		cursor: pointer;
 	}
 </style>

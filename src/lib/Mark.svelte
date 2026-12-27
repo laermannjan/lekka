@@ -22,7 +22,7 @@
 </script>
 
 <span
-	class={[font, { tinted, box, whole: kind === 'time' }]}
+	class={['mark', font, { tinted, box, whole: kind === 'time' }]}
 	style:color="var(--{color})"
 	style:background={box ? `var(--${color}-box)` : null}
 >
@@ -51,7 +51,7 @@
 	}
 	.box {
 		padding: 1px 6px;
-		border-radius: 6px;
+		border-radius: 7px;
 		box-decoration-break: clone;
 		-webkit-box-decoration-break: clone;
 	}

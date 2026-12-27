@@ -4,7 +4,7 @@ import type { Text } from './language.ts';
 /** What stands out in a recipe. A note is what stands in brackets behind a food or tool. */
 export type Kind = 'food' | 'amount' | 'note' | 'tool' | 'time' | 'heat';
 
-/** The colours that app.css knows. "none" is that of the text around it, "soft" is dimmed. */
+/** The colours that colors.css knows. "none" is that of the text around it, "soft" is dimmed. */
 export type Color = 'none' | 'soft' | 'yellow' | 'red' | 'violet' | 'blue' | 'teal' | 'green';
 
 /** How one kind looks */
@@ -25,6 +25,11 @@ export interface Settings extends Record<Kind, Style> {
 	size: 'small' | 'normal' | 'large';
 	open: 'full' | 'brief';
 	look: 'auto' | 'light' | 'dark';
+	/** What the colours look like, and the one for buttons and ticks. Both are in colors.css. */
+	palette: 'calm' | 'vivid' | 'earthy' | 'pastel';
+	accent: 'neutral' | 'pumpkin' | 'plum' | 'petrol';
+	/** Whether the text of a finished step is struck through */
+	strike: boolean;
 }
 
 const STANDARD: Settings = {
@@ -38,7 +43,10 @@ const STANDARD: Settings = {
 	joined: true,
 	size: 'normal',
 	open: 'full',
-	look: 'auto'
+	look: 'auto',
+	palette: 'calm',
+	accent: 'neutral',
+	strike: true
 };
 
 /** What there is to choose from, in the order of the settings page */
@@ -61,9 +69,21 @@ export const COLORS: Record<Color, Text> = {
 	teal: 'Teal',
 	green: 'Green'
 };
+export const PALETTES: Record<Settings['palette'], Text> = {
+	calm: 'Calm',
+	vivid: 'Vivid',
+	earthy: 'Earthy',
+	pastel: 'Pastel'
+};
+export const ACCENTS: Record<Settings['accent'], Text> = {
+	neutral: 'Neutral',
+	pumpkin: 'Pumpkin',
+	plum: 'Plum',
+	petrol: 'Petrol'
+};
 export const OTHERS: { name: 'size' | 'open' | 'look'; title: Text; values: Record<string, Text> }[] = [
 	{ name: 'size', title: 'Font size', values: { small: 'Small', normal: 'Normal', large: 'Large' } },
-	{ name: 'open', title: 'Open recipes as', values: { full: 'Full text', brief: 'In short' } },
+	{ name: 'open', title: 'Open recipes', values: { full: 'Full text', brief: 'In short' } },
 	{ name: 'look', title: 'Light or dark', values: { auto: 'Automatic', light: 'Light', dark: 'Dark' } }
 ];
 

@@ -1,15 +1,16 @@
 <script lang="ts">
-	import { reload } from './change.ts';
-	import type { Entry } from './entry.ts';
-	import { t } from './language.ts';
-	import { tell, tellNotChanged } from './notice.svelte.ts';
-	import { rescue, setPicture, shrink } from './pictures.ts';
-	import { removePicture } from './api.ts';
-	import Sheet from './Sheet.svelte';
+	import { removePicture } from '#lib/api.ts';
+	import { reload } from '#lib/change.ts';
+	import Icon from '#lib/Icon.svelte';
+	import { t } from '#lib/language.ts';
+	import { tell, tellNotChanged } from '#lib/notice.svelte.ts';
+	import { rescue, setPicture, shrink } from '#lib/pictures.ts';
+	import Roll from '#lib/Roll.svelte';
 
 	/** Adds and removes pictures of the finished dish and of the steps. */
-	let { entry, onclose }: { entry: Entry; onclose: () => void } = $props();
+	let { data } = $props();
 
+	const entry = $derived(data.entry);
 	const places = $derived([{ number: 0, title: t('Finished dish') }, ...entry.recipe.steps]);
 	/** The title can also have one that only the text of the recipe names. */
 	const pictureOf = (number: number) => (number ? entry.pictures[number] : entry.picture);
@@ -52,44 +53,54 @@
 	}
 </script>
 
-<Sheet title={t('Pictures')} {onclose}>
-	<ul>
-		{#each places as { number, title } (number)}
-			<li>
-				<label class={{ busy: busy === number }}>
-					{#if pictureOf(number)}<img src={pictureOf(number)} alt="" />{:else}<span class="tile">+</span>{/if}
-					<span>
-						{#if number}<i>{number}</i>{/if}{title || t('Step {number}', { number })}
-					</span>
-					<input
-						type="file"
-						accept="image/*"
-						disabled={busy !== null}
-						onchange={({ currentTarget }) => add(number, currentTarget)}
-					/>
-				</label>
-				{#if entry.pictures[number]}
-					<button class="link" onclick={() => remove(number)}>{t('Remove')}</button>
-				{/if}
-			</li>
-		{/each}
-	</ul>
-	<button class="act main" onclick={onclose}>{t('Done')}</button>
-</Sheet>
+<svelte:head><title>{entry.title}</title></svelte:head>
+
+<Roll>
+	<nav class="bar">
+		<a
+			class="round float"
+			href="/recipe/{encodeURIComponent(entry.name)}"
+			data-sveltekit-replacestate
+			aria-label={t('Back')}
+		>
+			<Icon name="back" />
+		</a>
+	</nav>
+
+	<main class="wrap">
+		<h1>{t('Pictures')}</h1>
+		<ul class="pile">
+			{#each places as { number, title } (number)}
+				<li>
+					<label class={{ busy: busy === number }}>
+						{#if pictureOf(number)}
+							<img src={pictureOf(number)} alt="" />
+						{:else}
+							<span class="tile"><Icon name="plus" /></span>
+						{/if}
+						<span>{title || t('Step {number}', { number })}</span>
+						<input
+							type="file"
+							accept="image/*"
+							disabled={busy !== null}
+							onchange={({ currentTarget }) => add(number, currentTarget)}
+						/>
+					</label>
+					{#if entry.pictures[number]}
+						<button class="small" onclick={() => remove(number)}>{t('Remove')}</button>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	</main>
+</Roll>
 
 <style>
-	/* In sight, however many steps there are */
-	.main {
-		position: sticky;
-		bottom: 12px;
-		box-shadow: 0 0 0 12px var(--bg);
-	}
 	li {
 		display: flex;
 		align-items: center;
 		gap: 14px;
-		padding: 8px 0;
-		border-top: 1px solid var(--line);
+		padding: 9px 0;
 	}
 	label {
 		position: relative;
@@ -102,8 +113,8 @@
 		cursor: pointer;
 	}
 	label:has(:focus-visible) {
-		outline: 2px solid var(--blue);
-		border-radius: 9px;
+		outline: 2px solid var(--accent);
+		border-radius: 12px;
 	}
 	.busy {
 		opacity: 0.4;
@@ -112,23 +123,21 @@
 	.tile {
 		width: 72px;
 		height: 54px;
-		border-radius: 9px;
-		background: var(--field);
+		border-radius: 12px;
+		background: var(--group);
 		object-fit: cover;
 	}
 	.tile {
 		display: grid;
 		place-content: center;
 		color: var(--soft);
-		font-size: 24px;
 	}
-	i {
-		margin-right: 7px;
-		color: var(--soft);
-		font-style: normal;
+	button {
+		background: var(--group);
 	}
 	input {
 		position: absolute;
+		width: 1px;
 		opacity: 0;
 		pointer-events: none;
 	}

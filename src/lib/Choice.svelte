@@ -36,15 +36,18 @@
 	legend {
 		margin-bottom: 8px;
 		padding: 0;
+		color: var(--soft);
+		font-size: 15px;
 	}
+	/* `--under` and `--over` are for a choice that stands on a grey area itself */
 	div {
 		display: grid;
 		grid-auto-columns: 1fr;
 		grid-auto-flow: column;
 		gap: 3px;
 		padding: 3px;
-		border-radius: 12px;
-		background: var(--field);
+		border-radius: 23px;
+		background: var(--under, var(--field));
 	}
 	.pairs {
 		grid-template-columns: 1fr 1fr;
@@ -54,17 +57,20 @@
 		position: relative;
 		display: grid;
 		place-content: center;
-		min-height: 42px;
-		border-radius: 9px;
+		min-height: 40px;
+		padding: 0 6px;
+		border-radius: 20px;
 		font-size: 16px;
+		line-height: 1.2;
+		text-align: center;
 		cursor: pointer;
 	}
 	label:has(:checked) {
-		background: var(--raised);
-		box-shadow: 0 1px 3px rgb(0 0 0 / 0.16);
+		background: var(--over, var(--group));
+		font-weight: 500;
 	}
 	label:has(:focus-visible) {
-		outline: 2px solid var(--blue);
+		outline: 2px solid var(--accent);
 	}
 	input {
 		position: absolute;

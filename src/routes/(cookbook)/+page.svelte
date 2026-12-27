@@ -2,8 +2,10 @@
 	import { goto } from '$app/navigation';
 	import { draftOf, opened, progressOf } from '#lib/device.svelte.ts';
 	import type { Entry } from '#lib/entry.ts';
+	import Icon from '#lib/Icon.svelte';
 	import { t } from '#lib/language.ts';
 	import { tell } from '#lib/notice.svelte.ts';
+	import Roll from '#lib/Roll.svelte';
 	import { search } from '#lib/search.ts';
 
 	let { data } = $props();
@@ -44,126 +46,95 @@
 			await goto('/new');
 		});
 	}
+
+	/** An iPhone would move the whole page to show the field, but that is about to be at the top anyway. */
+	function focus(event: TouchEvent & { currentTarget: HTMLInputElement }) {
+		if (document.activeElement === event.currentTarget) return;
+		event.preventDefault();
+		event.currentTarget.focus({ preventScroll: true });
+	}
 </script>
 
 <svelte:head><title>Lekka</title></svelte:head>
 
-<main class="wrap">
-	<header>
-		<h1>{t('Recipes')}</h1>
-		<a href="/settings" aria-label={t('Settings')}>
-			<svg
-				viewBox="0 0 24 24"
-				width="24"
-				height="24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.8"
-				stroke-linecap="round"
-			>
-				<path d="M3 7h9M18 7h3M3 17h3M12 17h9" />
-				<circle cx="15" cy="7" r="2.6" />
-				<circle cx="9" cy="17" r="2.6" />
-			</svg>
-		</a>
-	</header>
+<Roll>
+	<main>
+		<header>
+			<h1>{t('Recipes')}</h1>
+			<a class="round" href="/settings" aria-label={t('Settings')}><Icon name="settings" /></a>
+		</header>
 
-	<div class="find">
+		<ul>
+			{#each hits as { item, food } (item.name)}
+				<li>
+					<a href="/recipe/{encodeURIComponent(item.name)}">
+						{#if item.picture}
+							<img src={item.picture} alt="" loading="lazy" />
+						{:else}
+							<span class="tile">{item.title[0]}</span>
+						{/if}
+						<span>
+							<strong>{item.title}</strong>
+							<small>{hint(item, food)}</small>
+						</span>
+					</a>
+				</li>
+			{/each}
+			{#if query.trim()}
+				<li>
+					<a href="/new?title={encodeURIComponent(query.trim())}">
+						<span class="tile"><Icon name="plus" /></span>
+						<strong>{t('New recipe “{title}”', { title: query.trim() })}</strong>
+					</a>
+				</li>
+			{/if}
+		</ul>
+		{#if !data.entries.length}<p class="quiet">{t('No recipes yet.')}</p>{/if}
+		{#if data.unreadable.length}
+			<p class="quiet">{t('These files cannot be read: {files}', { files: data.unreadable.join(', ') })}</p>
+		{/if}
+	</main>
+</Roll>
+
+<div class="dock float" role="search">
+	<label>
+		<Icon name="search" />
 		<input
 			type="search"
 			bind:value={query}
 			onpaste={paste}
-			placeholder={t('Search or paste a recipe')}
+			ontouchend={focus}
+			placeholder={t('Search or paste')}
 			aria-label={t('Search or paste a recipe')}
 			autocomplete="off"
 			enterkeyhint="search"
 		/>
-		<a href="/new" aria-label={t('New recipe')}>+</a>
-	</div>
-
-	<ul>
-		{#each hits as { item, food } (item.name)}
-			<li>
-				<a href="/recipe/{encodeURIComponent(item.name)}">
-					{#if item.picture}
-						<img src={item.picture} alt="" loading="lazy" />
-					{:else}
-						<span class="tile">{item.title[0]}</span>
-					{/if}
-					<span>
-						<strong>{item.title}</strong>
-						<small>{hint(item, food)}</small>
-					</span>
-				</a>
-			</li>
-		{/each}
-		{#if query.trim()}
-			<li>
-				<a href="/new?title={encodeURIComponent(query.trim())}">
-					<span class="tile">+</span>
-					<strong>{t('New recipe “{title}”', { title: query.trim() })}</strong>
-				</a>
-			</li>
-		{/if}
-	</ul>
-	{#if !data.entries.length}<p class="quiet">{t('No recipes yet.')}</p>{/if}
-	{#if data.unreadable.length}
-		<p class="quiet">{t('These files cannot be read: {files}', { files: data.unreadable.join(', ') })}</p>
-	{/if}
-</main>
+	</label>
+	<a class="main" href="/new" aria-label={t('New recipe')}><Icon name="plus" /></a>
+</div>
 
 <style>
 	main {
-		padding-bottom: 80px;
+		max-width: 680px;
+		margin: auto;
+		padding: 8px 20px 0;
 	}
 	header {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		padding-top: 12px;
+		margin: 4px 0 6px;
 	}
 	h1 {
-		margin: 8px 0;
+		margin: 0;
 	}
 	header a {
-		display: grid;
-		place-content: center;
-		width: 44px;
-		height: 44px;
-		margin-right: -10px;
-	}
-	.find {
-		position: sticky;
-		top: 0;
-		z-index: 1;
-		display: flex;
-		gap: 10px;
-		padding: 8px 0;
-		background: var(--bg);
-	}
-	.find input {
-		flex: 1;
-		height: 46px;
-		padding: 0 14px;
-		border: 0;
-		border-radius: 11px;
+		margin-right: -4px;
 		background: var(--field);
-		appearance: none;
 	}
-	.find input::placeholder {
-		color: var(--soft);
-	}
-	.find a {
-		flex: none;
-		display: grid;
-		place-content: center;
-		width: 46px;
-		height: 46px;
-		border-radius: 11px;
-		background: var(--ink);
-		color: var(--bg);
-		font-size: 27px;
-		line-height: 1;
+	/* The line starts beside the picture */
+	li:not(:last-child) {
+		background: linear-gradient(var(--line), var(--line)) 78px 100% / calc(100% - 78px) 1px no-repeat;
 	}
 	li a {
 		display: grid;
@@ -171,13 +142,12 @@
 		gap: 14px;
 		align-items: center;
 		padding: 10px 0;
-		border-bottom: 1px solid var(--line);
 	}
 	img,
 	.tile {
 		width: 64px;
 		height: 64px;
-		border-radius: 10px;
+		border-radius: 14px;
 		background: var(--field);
 		object-fit: cover;
 	}
@@ -188,18 +158,58 @@
 		font-size: 24px;
 		font-weight: 600;
 	}
+	:global(:root:not([data-accent='neutral'])) .tile {
+		background: color-mix(in srgb, var(--accent) 13%, var(--card));
+		color: var(--accent);
+	}
 	strong {
 		display: block;
-		font-size: 18px;
 		font-weight: 600;
 		line-height: 1.3;
 	}
 	small {
+		display: block;
 		color: var(--soft);
 		font-size: 15px;
+	}
+	small::first-letter {
+		text-transform: uppercase;
 	}
 	.quiet {
 		margin-top: 20px;
 		overflow-wrap: break-word;
+	}
+
+	.dock {
+		width: min(100% - 32px, 520px);
+	}
+	/* Where the screen has a keyboard, the field is at the top while somebody types. Nothing can cover it there. */
+	@media (pointer: coarse) {
+		.dock:has(input:focus) {
+			top: 8px;
+			bottom: auto;
+		}
+	}
+	.dock label {
+		flex: 1;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding-left: 14px;
+		color: var(--soft);
+	}
+	input {
+		flex: 1;
+		width: 100%;
+		height: 44px;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--ink);
+		appearance: none;
+		outline: 0;
+	}
+	input::placeholder {
+		color: var(--soft);
 	}
 </style>

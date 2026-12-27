@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { show } from './amount.ts';
+import { lessPortions, morePortions, show, showPortions } from './amount.ts';
 import { check } from './check.ts';
 import { highlight } from './highlight.ts';
 import { factorFor, read, type Recipe } from './recipe.ts';
@@ -46,7 +46,13 @@ test('half a recipe has half the servings, not a rounded number of them', () => 
 });
 
 test('a fixed amount stays as it is', () => {
-	assert.deepEqual(shown('@Lorbeerblatt{=1} und @Linsen{200%g}', 3), { Lorbeerblatt: '1', Linsen: '600 g' });
+	const recipe = read('@Lorbeerblatt{=1} und @Linsen{200%g}, dann @Wasser{=1%l} und @Wasser{2%l}', 3);
+	assert.deepEqual(list(recipe), { Lorbeerblatt: '1', Linsen: '600 g', Wasser: '7 l' });
+	// Only the bay leaf has nothing one could convert by
+	assert.deepEqual(
+		recipe.foods.map(({ fixed }) => fixed),
+		[true, false, false]
+	);
 });
 
 test('one food decides how much of everything, even if part of it is fixed', () => {
@@ -194,4 +200,18 @@ test('temperatures and durations stand out in running text', () => {
 		{ kind: 'heat', text: '20–22\u00a0°C' },
 		{ kind: 'time', text: '60–70\u00a0min' }
 	]);
+});
+
+test('portions go up and down in steps that somebody would eat', () => {
+	const up = [0.25];
+	while (up.length < 8) up.push(morePortions(up.at(-1)!));
+	assert.deepEqual(up.map(showPortions), ['¼', '½', '1', '1½', '2', '3', '4', '5']);
+	assert.deepEqual(up.slice(1).map(lessPortions), up.slice(0, -1));
+	assert.equal(lessPortions(0.25), null);
+
+	// 240 g of flour instead of 300 g make 0.8 of a loaf, and the next tap leads back to a whole one
+	assert.deepEqual([0.8, 2.6, 0.8 * 3].map(showPortions), ['0.8', '2.6', '2.4']);
+	assert.deepEqual([morePortions(0.8), lessPortions(0.8)], [1, 0.5]);
+	assert.deepEqual([morePortions(2.6), lessPortions(2.6)], [3, 2]);
+	assert.equal(morePortions(3 - 1e-9), 4);
 });
