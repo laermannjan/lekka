@@ -1,0 +1,13 @@
+name: try-iphone
+on:
+  push:
+    branches: [try-iphone]
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: probe/run.sh

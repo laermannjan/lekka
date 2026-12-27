@@ -1,0 +1,8 @@
+name: Try
+options: { bundleIdPrefix: dev.lekka.try }
+settings: { GENERATE_INFOPLIST_FILE: YES, SWIFT_VERSION: "5.0", CODE_SIGN_IDENTITY: "-" }
+targets:
+  Host: { type: application, platform: iOS, deploymentTarget: "18.0", sources: [Host.swift] }
+  Swipe: { type: bundle.ui-testing, platform: iOS, deploymentTarget: "18.0", sources: [Swipe.swift], dependencies: [{ target: Host }] }
+schemes:
+  Try: { build: { targets: { Host: all, Swipe: [test] } }, test: { targets: [Swipe] } }
