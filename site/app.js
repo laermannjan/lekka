@@ -64,7 +64,9 @@ function list(){
     :!raw&&!books.length?'<p class="quiet" style="padding:14px 0">Noch keine Rezepte.</p>'
     :raw?`<button class="do" data-new="${esc(cap(raw))}"><span class="tile">+</span><span><strong>„${esc(cap(raw))}“ als neues Rezept</strong></span></button>`:'');
 }
-$('find').oninput=list;
+$('find').oninput=()=>{list();scrollTo(0,0)};
+/* Das iPhone schiebt sonst die ganze Liste hoch, um das Feld zu zeigen. Es liegt aber schon über der Tastatur. */
+$('find').ontouchend=e=>{if(document.activeElement===e.target)return;e.preventDefault();e.target.focus({preventScroll:true})};
 $('find').onpaste=e=>{const t=e.clipboardData?.getData('text/plain')||'';if(/\n/.test(t.trim())){e.preventDefault();startNew(t.trim()+'\n')}};
 $('rows').onclick=e=>{const b=e.target.closest('button');if(!b)return;b.dataset.new?startNew(blank(b.dataset.new)):go(b.dataset.id)};
 $('add').onclick=()=>startNew(memo('draft','')||blank(''));
@@ -285,8 +287,9 @@ function accept(){
   const{low,high,apply,only}=editing,now=typed(),same=$('low').value===low&&(!$('high')||$('high').value===high);
   if(!now)return;stop();if(!same)apply(now,only);
 }
-$('all').onclick=()=>{editing.only=false;pressed()};
-$('only').onclick=()=>{editing.only=true;pressed()};
+const prefer=only=>{editing.only=only;pressed();if(!editing.slot.contains(document.activeElement))$('low').focus({preventScroll:true})};
+$('all').onclick=()=>prefer(false);
+$('only').onclick=()=>prefer(true);
 $('ok').onclick=accept;
 /* Tippen auf die Leiste lässt die Tastatur offen */
 $('decide').onpointerdown=e=>e.preventDefault();
