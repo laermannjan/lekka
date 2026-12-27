@@ -11,7 +11,7 @@ xcodebuild build-for-testing -project probe/Try.xcodeproj -scheme Try -destinati
 node probe/serve.mjs &
 sleep 2
 mkdir -p /tmp/burst
-for t in test0Warm test1Recipe test6SafariRecipe:roggenquarkbrot; do
+for t in test0Warm test8Figures test9SafariFigures:bearbeiten-roggenquarkbrot; do
 	echo "=== $t"
 	case $t in *:*) xcrun simctl terminate $U com.apple.mobilesafari; sleep 2; xcrun simctl openurl $U "http://localhost:5010/new/#${t#*:}"; sleep 20;; esac
 	n=${t%%:*}; rm -f /tmp/on

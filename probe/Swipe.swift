@@ -32,6 +32,15 @@ final class Swipe: XCTestCase {
 		say("another field above"); at(0.68, 0.24).tap(); sleep(3); shot("7b-other")
 		say("save"); press("Speichern"); shot("8-saved")
 	}
+	func figures() {
+		let safari = name_.hasPrefix("safari")
+		shot("1"); say("a field low on the screen"); at(0.68, safari ? 0.72 : 0.78).tap(); sleep(4); if app.buttons["Continue"].exists { app.buttons["Continue"].tap(); sleep(2) }; shot("2-field"); type("77"); shot("3-typed")
+		say("the field below it"); at(0.68, 0.345).tap(); sleep(3); shot("4-below"); type("88"); shot("5-typed")
+		say("scroll the list to the end"); at(0.3, 0.42).press(forDuration: 0.05, thenDragTo: at(0.3, 0.12), withVelocity: .fast, thenHoldForDuration: 0); sleep(3); shot("6-scrolled")
+		say("a field there"); at(0.68, 0.36).tap(); sleep(3); shot("7-there"); type("99"); shot("8-typed")
+		say("beside"); at(0.3, 0.36).tap(); sleep(3); shot("9-beside")
+		say("save"); press("Speichern"); shot("99-saved")
+	}
 	func write() {
 		shot("1"); say("tap into the text, low"); at(0.4, 0.68).tap(); sleep(4); if app.buttons["Continue"].exists { app.buttons["Continue"].tap(); sleep(2) }; shot("2-focus"); type(" NEU"); shot("3-typed")
 		say("insert"); press("Zutat"); shot("4-inserted"); type("Mehl"); shot("5-typed")
@@ -46,5 +55,7 @@ final class Swipe: XCTestCase {
 	func test4EdgesNew() { framed("new", "roggenquarkbrot"); edges() }
 	func test5EdgesOld() { framed("old", "roggenquarkbrot"); edges() }
 	func test6SafariRecipe() { inSafari("safari-recipe"); recipe() }
+	func test8Figures() { framed("new", "bearbeiten-roggenquarkbrot"); figures() }
+	func test9SafariFigures() { inSafari("safari-figures"); figures() }
 	func test7SafariWrite() { inSafari("safari-write"); write() }
 }

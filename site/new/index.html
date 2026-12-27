@@ -223,9 +223,11 @@ main{padding-top:38px;overflow-anchor:none}main h2{margin-bottom:4px}
 #figures h2{margin:22px 16px 8px;font-size:15px;font-weight:400;color:var(--soft)}#figures .quiet{margin:-8px 0 16px}
 #figures li{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(2.2em,auto);align-items:center;gap:8px;min-height:50px;line-height:1.3}#figures li+li{border-top:1px solid var(--line)}
 #figures small{font-size:15px;color:var(--soft)}.fields{display:flex;align-items:center;gap:5px;white-space:nowrap}.unit{color:var(--soft)}
-.fields input{field-sizing:content;min-width:3.4em;max-width:6em;height:36px;padding:0 10px;border:0;border-radius:10px;background:var(--group);text-align:right;outline:0}.fields input:focus{box-shadow:0 0 0 2px var(--accent)}.wrong .fields input{box-shadow:0 0 0 2px var(--heat)}
+.fields label{display:flex;cursor:text}.fields input{field-sizing:content;min-width:3.4em;max-width:6em;height:36px;padding:0 10px;border:0;border-radius:10px;background:var(--group);text-align:right;outline:0}.fields input:focus{box-shadow:0 0 0 2px var(--accent)}.wrong .fields input{box-shadow:0 0 0 2px var(--heat)}
 /* Mit Bildschirmtastatur bleibt gut die Hälfte frei. Dort passt alles hinein, und das Textfeld liegt in der Mitte. Sonst schiebt das iPhone es dorthin. */
-@media(pointer:coarse){#write:has(:is(#text,.fields input):focus){height:50svh;padding-bottom:0!important}#figures:has(:focus){padding-bottom:25svh}#write:has(#text:focus) #report,#write:has(:is(#text,.fields input):focus) #tasks{display:none}}
+@media(pointer:coarse){#write:is(:has(#text:focus),.typing){height:50svh;padding-bottom:0!important}.typing #figures{padding-bottom:30svh}
+/* Das Antippen trifft das label, erst das setzt den Fokus */
+.fields input:not(:focus){pointer-events:none}#write:has(#text:focus) #report,#write:has(:is(#text,.fields input):focus) #tasks{display:none}}
 </style>
 <nav class="bar"><button class="round" id="cancel" aria-label="Abbrechen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button class="main" id="store">Speichern</button></nav>
 <div id="figures"></div>

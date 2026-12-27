@@ -310,7 +310,7 @@ let writing=null,first='';
 let origin='';
 function figures(){
   origin=$('text').value;const r=parse(origin),[one,many=one]=r.meta.portion.split(/,\s*/),servings=Number(r.meta.servings)||1,{factor=1}=memo(writing,{});let n=0;
-  const line=(name,note,fields,unit,data)=>`<li${data}><span>${esc(name)}${note?` <small>${esc(dash(note))}</small>`:''}</span><span class="fields">${fields}</span><span class="unit">${esc(unit)}</span></li>`;
+  const line=(name,note,fields,unit,data)=>`<li${data}><span>${esc(name)}${note?` <small>${esc(dash(note))}</small>`:''}</span><span class="fields">${fields.replace(/<input[^>]*>/g,'<label>$&</label>')}</span><span class="unit">${esc(unit)}</span></li>`;
   $('figures').innerHTML=`<h1 class="page-title">${esc(r.meta.title||'Ohne Titel')}</h1>`
     +(Math.abs(factor-1)>1e-9?'<p class="quiet">Hier stehen die gespeicherten Mengen, nicht die umgerechneten.</p>':'')
     +`<ul class="pile">${line('Rezept ergibt','',field(comma(servings),'Rezept ergibt'),servings===1?one:many,' data-servings')}</ul>`
@@ -325,10 +325,14 @@ $('figures').addEventListener('input',()=>{
   }
   $('text').value=text;inspect();if(wrong)$('store').disabled=true;
 });
-/* Mit Bildschirmtastatur kommt das Feld in die Mitte der Liste. Dann muss das iPhone die Seite nicht schieben, und Speichern bleibt im Bild. */
-const middle=x=>{const r=x.getBoundingClientRect();return r.top+r.height/2};
-$('figures').addEventListener('focusin',e=>{if(!e.target.select)return;e.target.select();if(matchMedia('(pointer:coarse)').matches)$('figures').scrollTop+=middle(e.target)-middle($('figures'))});
-$('figures').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const all=[...$('figures').querySelectorAll('input')],next=all[all.indexOf(e.target)+1];e.preventDefault();if(next)next.focus();else e.target.blur()});
+/* Auf dem iPhone entscheidet die Lage beim Antippen, wie weit die Seite rutscht. Darum kommt das Feld vorher in die obere Hälfte: So bleiben es und Speichern im Bild. */
+const touch=matchMedia('(pointer:coarse)');
+function reach(x){if(!touch.matches)return;$('write').classList.add('typing');$('figures').scrollTop+=x.getBoundingClientRect().top-innerHeight/4}
+$('figures').addEventListener('mousedown',e=>{if(touch.matches&&e.target.matches('label'))e.preventDefault()});
+$('figures').addEventListener('click',e=>{const x=e.target.closest('label')?.control;if(!x)document.activeElement.blur();else if(x!==document.activeElement)reach(x)});
+$('figures').addEventListener('focusin',e=>{if(e.target.select)e.target.select()});
+$('figures').addEventListener('focusout',e=>{if(!e.relatedTarget)$('write').classList.remove('typing')});
+$('figures').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const all=[...$('figures').querySelectorAll('input')],next=all[all.indexOf(e.target)+1];e.preventDefault();if(next){reach(next);next.focus()}else e.target.blur()});
 function present(mode){
   $('write').dataset.mode=mode;$('toFigures').setAttribute('aria-pressed',mode==='figures');$('toText').setAttribute('aria-pressed',mode==='text');
   if(mode==='figures'){figures();$('figures').scrollTop=0}else{inspect();$('text').scrollTop=0}
