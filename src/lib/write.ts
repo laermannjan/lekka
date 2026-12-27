@@ -1,6 +1,6 @@
 import { Parser } from '@cooklang/cooklang';
-import { share, tidy, type Amount } from './amount.ts';
-import { keyOf, mentions, read, SERVINGS } from './recipe.ts';
+import { tidy, type Amount } from './amount.ts';
+import { mentions, read, SERVINGS } from './recipe.ts';
 
 // Changes amounts in the text of a recipe. Everything else stays as somebody wrote it, to the letter.
 
@@ -10,25 +10,7 @@ const parser = new Parser();
 export function scaleText(text: string, factor: number): string {
 	const scaled = read(text, factor);
 	const amounts = mentions(scaled.steps, 'food').map(({ amount }) => amount && tidy(amount));
-	return changeServings(rewrite(text, amounts), scaled.servings);
-}
-
-/**
- * Changes a single food. `wanted` is its total while the recipe is shown at `factor`. If several steps
- * use the food, each gets its share.
- */
-export function changeFood(text: string, key: string, wanted: Amount, factor = 1): string {
-	const foods = mentions(read(text, factor).steps, 'food');
-	const parts = foods.map((food) => (keyOf(food) === key ? food.amount : undefined));
-	const shares = share(
-		wanted,
-		parts.filter((part) => part !== undefined)
-	);
-	return rewrite(
-		text,
-		parts.map((part) => part && shares.shift()),
-		factor
-	);
+	return changeServings(changeAmounts(text, amounts), scaled.servings);
 }
 
 /** Changes how much the recipe makes, but none of its amounts. */
@@ -45,11 +27,8 @@ export function changeServings(text: string, servings: number): string {
 	return `---\nservings: ${value}\n---\n\n${text}`;
 }
 
-/**
- * Puts new amounts into the text, one for each food in it, undefined for those that stay. They are the
- * amounts at `factor`, which a fixed amount does not follow.
- */
-function rewrite(text: string, amounts: (Amount | undefined)[], factor = 1): string {
+/** Puts new amounts into the text, one for each food in it, undefined for those that stay as they are. */
+export function changeAmounts(text: string, amounts: (Amount | undefined)[]): string {
 	const bytes = new TextEncoder().encode(text);
 	const cut = (from: number, to?: number) => new TextDecoder().decode(bytes.subarray(from, to));
 	const places = find(text);
@@ -61,8 +40,7 @@ function rewrite(text: string, amounts: (Amount | undefined)[], factor = 1): str
 	places.forEach((place, index) => {
 		const amount = amounts[index];
 		if (!place || !amount) return;
-		const own = place.fixed ? 1 : factor;
-		result += cut(done, place.start) + (place.fixed ? '=' : '') + written(amount, own);
+		result += cut(done, place.start) + (place.fixed ? '=' : '') + written(amount);
 		done = place.end;
 	});
 	return result + cut(done);
@@ -88,8 +66,8 @@ function find(text: string): (Place | null)[] {
 	return places;
 }
 
-function written({ low, high, unit }: Amount, factor: number): string {
-	const [from, to] = [round(low / factor), round(high / factor)];
+function written({ low, high, unit }: Amount): string {
+	const [from, to] = [round(low), round(high)];
 	return (from === to ? `${from}` : `${from}-${to}`) + (unit && `%${unit}`);
 }
 

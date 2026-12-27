@@ -5,7 +5,7 @@
 
 <div role="status">
 	{#if notice.current}
-		<p>
+		<p class="float">
 			{notice.current.text}
 			{#if notice.current.undo}<button onclick={undo}>{t('Undo')}</button>{/if}
 		</p>
@@ -13,32 +13,26 @@
 </div>
 
 <style>
-	/* While a sheet is open, the one inside it speaks */
-	:global(:root:has(dialog[open])) div:not(:global(dialog) *) {
-		display: none;
-	}
+	/* Above the bar */
 	p {
-		position: fixed;
+		position: absolute;
+		bottom: calc(var(--edge) + 62px);
 		left: 50%;
-		bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-		transform: translateX(-50%);
+		z-index: 4;
 		display: flex;
 		align-items: center;
-		gap: 14px;
+		gap: 16px;
 		width: max-content;
-		max-width: calc(100vw - 32px);
+		max-width: calc(100vw - 24px);
 		min-height: 48px;
-		padding: 8px 18px;
-		border-radius: 13px;
-		background: var(--ink);
-		color: var(--bg);
+		padding: 2px 18px;
+		border-radius: 24px;
 		font-size: 16px;
 		line-height: 1.3;
+		transform: translateX(-50%);
 	}
 	button {
 		flex: none;
 		font-weight: 600;
-		text-decoration: underline;
-		text-underline-offset: 3px;
 	}
 </style>

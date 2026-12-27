@@ -3,21 +3,32 @@
 
 	interface Props {
 		title: string;
+		/** Leaves the title to those who cannot see that it goes without saying */
+		untitled?: boolean;
+		columns?: number;
 		values: Value[];
 		chosen: Value;
 		onchoose: (value: Value) => void;
 		/** What stands on the button of a value */
 		label: Snippet<[Value]>;
 	}
-	let { title, values, chosen, onchoose, label }: Props = $props();
+	let {
+		title,
+		untitled = false,
+		values,
+		columns = values.length > 3 ? 2 : values.length,
+		chosen,
+		onchoose,
+		label
+	}: Props = $props();
 
 	const id = $props.id();
 </script>
 
 <!-- One of a few, side by side -->
-<fieldset>
-	<legend>{title}</legend>
-	<div class={{ pairs: values.length > 3 }}>
+<fieldset aria-label={title}>
+	{#if !untitled}<legend>{title}</legend>{/if}
+	<div style:grid-template-columns="repeat({columns}, 1fr)">
 		{#each values as value}
 			<label>
 				<input type="radio" name={id} {value} checked={value === chosen} onchange={() => onchoose(value)} />
@@ -36,35 +47,35 @@
 	legend {
 		margin-bottom: 8px;
 		padding: 0;
+		color: var(--soft);
+		font-size: 15px;
 	}
+	/* `--under` and `--over` are for a choice that stands on a grey area itself */
 	div {
 		display: grid;
-		grid-auto-columns: 1fr;
-		grid-auto-flow: column;
 		gap: 3px;
 		padding: 3px;
-		border-radius: 12px;
-		background: var(--field);
-	}
-	.pairs {
-		grid-template-columns: 1fr 1fr;
-		grid-auto-flow: row;
+		border-radius: 23px;
+		background: var(--under, var(--field));
 	}
 	label {
 		position: relative;
 		display: grid;
 		place-content: center;
-		min-height: 42px;
-		border-radius: 9px;
-		font-size: 16px;
+		min-height: 40px;
+		padding: 0 2px;
+		border-radius: 20px;
+		font-size: min(16px, 4vw);
+		line-height: 1.2;
+		text-align: center;
 		cursor: pointer;
 	}
 	label:has(:checked) {
-		background: var(--raised);
-		box-shadow: 0 1px 3px rgb(0 0 0 / 0.16);
+		background: var(--over, var(--group));
+		font-weight: 500;
 	}
 	label:has(:focus-visible) {
-		outline: 2px solid var(--blue);
+		outline: 2px solid var(--accent);
 	}
 	input {
 		position: absolute;

@@ -11,8 +11,8 @@
 
 	document.documentElement.lang = language;
 	$effect(() => {
-		const { look, size } = settings.current;
-		Object.assign(document.documentElement.dataset, { look, size });
+		const { look, size, palette, accent } = settings.current;
+		Object.assign(document.documentElement.dataset, { look, size, palette, accent });
 	});
 
 	onMount(() => void reload());

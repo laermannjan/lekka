@@ -43,6 +43,9 @@ function stored(key: string) {
 /** When each recipe was last looked at */
 export const opened = new Remembered<Record<string, number>>('opened', {});
 
+/** How far somebody had scrolled on each page */
+export const places = new Remembered<Record<string, number>>('places', {});
+
 /** What somebody did with a recipe so far */
 export interface Progress {
 	/** How much to cook, null for as much as the recipe is written for */

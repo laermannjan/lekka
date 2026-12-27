@@ -28,6 +28,10 @@ const amount = (page: Page, food: string, amount: string) =>
 	expect(
 		page.getByRole('button', { name: `Change amount: ${food}, ${amount.replace(' ', '\u00a0')}` })
 	).toBeVisible();
+const follow = (page: Page, name: string | RegExp) => page.getByRole('link', { name }).click();
+/** The field of an amount, one of several if several steps use that food */
+const field = (page: Page, food: string) => page.getByRole('textbox', { name: food, exact: true });
+const portions = (page: Page) => page.locator('output');
 const text = (page: Page) => page.getByRole('textbox', { name: 'Recipe as text' });
 /** What a phone does when somebody unlocks it */
 const lookAgain = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -59,10 +63,9 @@ test('without signing in, nobody sees or changes a recipe', async ({ playwright,
 });
 
 test('where no login is set up, everybody is in', async ({ page }) => {
-	await page.goto('http://localhost:4183/recipe/Pfannkuchen');
-	await press(page, /Milch, 250/);
-	await page.getByRole('textbox', { name: 'Amount' }).fill('300');
-	await press(page, 'Change only Milch');
+	await page.goto('http://localhost:4183/recipe/Pfannkuchen/edit');
+	await field(page, 'Milch').fill('300');
+	await press(page, 'Save');
 	await amount(page, 'Milch', '300 ml');
 	expect(load('Pfannkuchen')).toContain('@Milch{300%ml}');
 
@@ -79,8 +82,8 @@ test('from signing in to cooking without a connection', async ({ page, context }
 
 	// 1000 g instead of 605 g of flour, and everything else follows
 	await press(page, /Roggenvollkornmehl, 605/);
-	await page.getByRole('textbox', { name: 'Amount' }).fill('1000');
-	await press(page, 'Convert the whole recipe');
+	await field(page, 'Amount').fill('1000');
+	await press(page, 'Convert');
 	await amount(page, 'Roggenvollkornmehl', '1000 g');
 	await amount(page, 'Wasser', '884 g');
 
@@ -100,22 +103,22 @@ test('from signing in to cooking without a connection', async ({ page, context }
 	await amount(page, 'Roggenvollkornmehl', '605 g');
 
 	// A recipe that was never opened is there as well
-	await page.getByRole('link', { name: '‹ Recipes' }).click();
+	await follow(page, 'Recipes');
 	await page.getByRole('searchbox').fill('quark');
 	await page.getByRole('link', { name: /Roggenquarkbrot/ }).click();
 	await expect(page.getByRole('heading', { name: 'Brühstück ansetzen' })).toBeVisible();
 });
 
-test('changing the amounts of a recipe for good, and taking it back', async ({ page }) => {
+test('cooking another amount, and making it the standard', async ({ page }) => {
 	const original = load('Pfannkuchen');
 	await signIn(page, '/recipe/Pfannkuchen');
 
-	// Shown for one and a half times as many, and then written that way
-	await press(page, '4 Portionen');
-	await page.getByRole('textbox', { name: 'Amount' }).fill('6');
-	await press(page, 'Convert the amounts');
-	await press(page, 'Save as standard');
-	await expect(page.getByText('Now written for 6 Portionen')).toBeVisible();
+	for (const count of ['5', '6']) {
+		await press(page, /^More$/);
+		await expect(portions(page)).toHaveText(count);
+	}
+	await press(page, 'Set as standard');
+	await expect(page.getByText('Saved as the standard')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Reset' })).toBeHidden();
 	expect(load('Pfannkuchen')).toContain('servings: 6');
 	expect(load('Pfannkuchen')).toContain('@Milch{375%ml}');
@@ -124,15 +127,126 @@ test('changing the amounts of a recipe for good, and taking it back', async ({ p
 	await expect(page.getByRole('button', { name: 'Reset' })).toBeVisible();
 	expect(load('Pfannkuchen')).toBe(original);
 
-	// One food only, while the recipe is still shown larger than it is written
+	// Whoever taps beside an amount did not mean it, nor to tick off what is there
 	await press(page, /Milch, 375/);
-	await page.getByRole('textbox', { name: 'Amount' }).fill('0.3');
-	await page.getByRole('combobox', { name: 'Unit' }).selectOption('l');
-	await press(page, 'from – to');
-	await page.getByRole('textbox', { name: 'Amount up to' }).fill('0.6');
-	await press(page, 'Change only Milch');
-	await amount(page, 'Milch', '0.3–0.6 l');
-	expect(load('Pfannkuchen')).toBe(original.replace(/@Milch\{.*?\}/, '@Milch{0.2-0.4%l}'));
+	await field(page, 'Amount').fill('1000');
+	await page.getByRole('list', { name: 'Ingredients' }).getByText('Mehl').click();
+	await amount(page, 'Milch', '375 ml');
+	await expect(page.getByRole('checkbox', { name: 'Mehl' })).not.toBeChecked();
+
+	await press(page, /Milch, 375/);
+	await field(page, 'Amount').fill('nothing');
+	await expect(page.getByRole('button', { name: 'Convert' })).toBeDisabled();
+	await field(page, 'Amount').fill('500');
+	await field(page, 'Amount').press('Enter');
+	await expect(portions(page)).toHaveText('8');
+});
+
+test('changing single amounts of a recipe, while nothing else follows', async ({ page }) => {
+	const original = load('Roggenquarkbrot');
+	await signIn(page, '/recipe/Roggenquarkbrot');
+	await press(page, /^More$/);
+	await follow(page, 'Edit');
+	await expect(page.getByText('These are the saved amounts')).toBeVisible();
+
+	// Salt is used in two steps, and the water of the last one is a range
+	await expect(field(page, 'Salz').nth(1)).toHaveValue('7');
+	await field(page, 'Salz').nth(1).fill('');
+	await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+	await field(page, 'Salz').nth(1).fill('9');
+	await field(page, 'Wasser up to').fill('80');
+	await field(page, 'Makes').fill('2');
+	await field(page, 'Makes').blur();
+
+	const changed = original
+		.replace('servings: 1', 'servings: 2')
+		.replace('@Salz{7%g}', '@Salz{9%g}')
+		.replace('@Wasser{40-60%g}', '@Wasser{40-80%g}');
+	await press(page, /^Text$/);
+	await expect(text(page)).toHaveValue(changed);
+	await press(page, 'Amounts');
+	await expect(field(page, 'Salz').nth(1)).toHaveValue('9');
+	await press(page, 'Save');
+	await expect(page.getByText(/^Saved/)).toBeVisible();
+	expect(load('Roggenquarkbrot')).toBe(changed);
+	await press(page, 'Undo');
+	await expect.poll(() => load('Roggenquarkbrot')).toBe(original);
+});
+
+test('a keyboard on the screen covers neither the field nor the button to save', async ({ page }) => {
+	const middle = async (part: Locator) => {
+		const { x, y, width, height } = (await part.boundingBox())!;
+		return { x: x + width / 2, y: y + height / 2 };
+	};
+	const tap = async (part: Locator) => {
+		const { x, y } = await middle(part);
+		await page.touchscreen.tap(x, y);
+	};
+	const half = page.viewportSize()!.height / 2;
+	await signIn(page, '/recipe/Roggenquarkbrot');
+	const low = page.getByRole('button', { name: /Salz, 12/ });
+	const before = await middle(low);
+	expect(before.y).toBeGreaterThan(half);
+	await tap(low);
+	await expect(field(page, 'Amount')).toBeFocused();
+	expect((await middle(field(page, 'Amount'))).y).toBeLessThan(half);
+	await field(page, 'Amount').press('Escape');
+	expect(await middle(low)).toEqual(before);
+
+	const save = page.getByRole('button', { name: 'Save' });
+	await follow(page, 'Edit');
+	const top = await middle(save);
+
+	// The first one is in the lower half at first, and the next ones only come into sight on the way
+	for (const food of ['Roggenschrot', 'Sonnenblumenkerne', 'Magerquark']) {
+		await tap(field(page, food));
+		await expect(field(page, food)).toBeFocused();
+		expect((await middle(field(page, food))).y).toBeLessThan(half);
+		expect(await middle(save)).toEqual(top);
+		await expect(page.getByRole('toolbar')).toBeHidden();
+	}
+	await tap(page.getByRole('heading', { name: 'Hauptteig mischen' }));
+	await expect(field(page, 'Magerquark')).not.toBeFocused();
+
+	await press(page, /^Text$/);
+	await tap(text(page));
+	await expect(text(page)).toBeFocused();
+	const insert = page.getByRole('button', { name: 'Ingredient' });
+	expect((await middle(insert)).y).toBeLessThan(half);
+	expect(await middle(save)).toEqual(top);
+});
+
+test('only the content of a screen scrolls, and coming back leads to where one was', async ({ page }) => {
+	const roll = page.locator('.roll');
+	const place = () => roll.evaluate((roll) => Math.round(roll.scrollTop));
+	await signIn(page, '/recipe/Roggenquarkbrot');
+	const button = page.getByRole('link', { name: 'Recipes' });
+	const dock = page.getByRole('toolbar');
+	const frame = async () => [await button.boundingBox(), await dock.boundingBox()];
+	const before = await frame();
+
+	await roll.evaluate((roll) => roll.scrollTo(0, 700));
+	expect(await frame()).toEqual(before);
+	expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0);
+
+	for (const screen of ['Edit', 'Pictures', 'Appearance']) {
+		await follow(page, screen);
+		await expect(button).toBeHidden();
+		await page.goBack();
+		await expect.poll(place).toBe(700);
+	}
+	// The step somebody is reading stays where it is when the ones above get shorter
+	const step = page.getByRole('heading', { name: 'Hauptteig mischen' });
+	const y = page.viewportSize()!.height / 4;
+	const { y: now } = (await step.boundingBox())!;
+	await roll.evaluate((roll, by) => roll.scrollBy(0, by), now - y);
+	await press(page, 'In short');
+	expect(Math.abs((await step.boundingBox())!.y - y)).toBeLessThan(2);
+
+	await button.click();
+	await follow(page, /Roggenquarkbrot/);
+	await expect(button).toBeVisible();
+	expect(await place()).toBe(0);
 });
 
 test('pictures from the phone, and where they go when the recipe changes', async ({ page, context }) => {
@@ -155,8 +269,8 @@ test('pictures from the phone, and where they go when the recipe changes', async
 		return look(step.getByRole('presentation'));
 	};
 	const edit = async (change: (text: string) => string) => {
-		await press(page, 'More about this recipe');
-		await page.getByRole('link', { name: 'Edit' }).click();
+		await follow(page, 'Edit');
+		await press(page, /^Text$/);
 		await text(page).fill(change(await text(page).inputValue()));
 		await press(page, 'Save');
 		await expect(page.getByText(/^Saved/)).toBeVisible();
@@ -178,22 +292,22 @@ test('pictures from the phone, and where they go when the recipe changes', async
 
 	await signIn(page, '/recipe/Erdkruste');
 	await copied(page);
-	await press(page, 'More about this recipe');
-	await press(page, 'Pictures');
-	const place = page.getByRole('dialog').getByLabel('4Gehen lassen');
-	const inSheet = () => look(page.getByRole('dialog').getByRole('listitem').nth(4).getByRole('presentation'));
+	await follow(page, 'Pictures');
+	await expect(page.getByRole('heading', { name: 'Pictures' })).toBeVisible();
+	const place = page.getByLabel('Gehen lassen');
+	const listed = () => look(page.getByRole('listitem').nth(4).getByRole('presentation'));
 	await place.setInputFiles({ name: 'photo.heic', mimeType: 'image/heic', buffer: Buffer.from('?') });
 	await expect(page.getByRole('status')).toContainText('This picture cannot be read.');
 	await place.setInputFiles(await photo('red'));
 	await expect(page.getByRole('status')).toContainText('Picture added');
 	const first = readFileSync('.test/Erdkruste.4.jpg');
 
-	// Another one replaces it, and undo brings it back while the sheet is still open
+	// Another one replaces it, and undo brings it back
 	await place.setInputFiles(await photo('green'));
-	await expect.poll(inSheet).toBe('1200 green');
+	await expect.poll(listed).toBe('1200 green');
 	await press(page, 'Undo');
 	await expect.poll(() => readFileSync('.test/Erdkruste.4.jpg').equals(first)).toBe(true);
-	await page.keyboard.press('Escape');
+	await follow(page, 'Back');
 	await expect.poll(shown).toBe('1200 red');
 
 	// A new step in front of it, then without the step itself
@@ -218,7 +332,7 @@ test('pictures from the phone, and where they go when the recipe changes', async
 	await context.setOffline(false);
 
 	// The pictures of a recipe come and go with it
-	await press(page, 'More about this recipe');
+	await follow(page, 'Edit');
 	await press(page, 'Delete');
 	await expect(page.getByText('Erdkruste deleted')).toBeVisible();
 	expect(pictures()).toEqual([]);
@@ -228,8 +342,13 @@ test('pictures from the phone, and where they go when the recipe changes', async
 });
 
 test('everybody decides how a recipe looks', async ({ page }) => {
-	const look = (kind: string) => page.locator('details', { has: page.locator('summary', { hasText: kind }) });
-	const sample = page.getByRole('main').locator('[inert]');
+	const choose = (what: string) => page.getByRole('radio', { name: what, exact: true }).check();
+	const color = (name: string) =>
+		page
+			.getByRole('group', { name: /^Colour:/ })
+			.getByRole('radio', { name, exact: true })
+			.check();
+	const sample = page.getByRole('group', { name: 'Preview' });
 	const colorOf = (words: string) =>
 		page
 			.getByRole('main')
@@ -239,13 +358,16 @@ test('everybody decides how a recipe looks', async ({ page }) => {
 			.evaluate((element) => getComputedStyle(element).color);
 
 	await signIn(page, '/settings');
-	await look('Ingredients').locator('summary').click();
-	await look('Ingredients').getByRole('radio', { name: 'Yellow' }).check();
-	await look('Amounts').locator('summary').click();
-	await look('Amounts').getByRole('radio', { name: 'water (285 g)' }).check();
+	await color('Yellow');
+	// A tap on a word leads to what can be changed about it
+	await sample.getByText('12\u00a0h').click();
+	await expect(page.getByRole('radio', { name: 'Times' })).toBeChecked();
+	await color('Pink');
+	await choose('Amounts');
+	await choose('water (285 g)');
 	await expect(sample).toContainText('sourdough (50 g; ripe) and water (285 g; about 50 °C) in a bowl');
-	await look('Amounts').getByRole('checkbox', { name: 'Look like the ingredient' }).uncheck();
-	await look('Amounts').getByRole('radio', { name: 'Violet' }).check();
+	await page.getByRole('switch', { name: 'Look like the ingredient' }).uncheck();
+	await color('Violet');
 
 	await page.goto('/recipe/Pfannkuchen');
 	const [milk, amount] = [await colorOf('Milch'), await colorOf('250\u00a0ml')];
@@ -255,6 +377,34 @@ test('everybody decides how a recipe looks', async ({ page }) => {
 	expect(await colorOf('Milch')).toBe(milk);
 	expect(await colorOf('250\u00a0ml')).not.toBe(amount);
 
+	// The accent is for buttons and ticks, and leaves the words alone
+	await page.goto('/settings');
+	const accent = () =>
+		page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tint'));
+	const neutral = await accent();
+	await page
+		.getByRole('group', { name: /^Accent/ })
+		.getByRole('radio', { name: 'Teal' })
+		.check();
+	expect(await accent()).not.toBe(neutral);
+	await page.goto('/recipe/Pfannkuchen');
+	expect(await colorOf('Milch')).toBe(milk);
+
+	// A palette changes what the colours look like, but not what has which
+	await page.goto('/settings');
+	await page.getByText('Vivid').click();
+	await page.goto('/recipe/Pfannkuchen');
+	expect(await colorOf('Milch')).not.toBe(milk);
+
+	const step = page.getByRole('main').getByRole('listitem').first();
+	const lines = () => step.locator('.text').evaluate((text) => getComputedStyle(text).textDecorationLine);
+	await step.getByRole('checkbox').check();
+	expect(await lines()).toBe('line-through');
+	await page.goto('/settings');
+	await page.getByRole('switch', { name: 'Strike through finished steps' }).uncheck();
+	await page.goto('/recipe/Pfannkuchen');
+	expect(await lines()).toBe('none');
+
 	await page.goto('/settings');
 	await press(page, 'Back to standard');
 	await expect(sample).toContainText('50 g sourdough (ripe) and 285 g water (about 50 °C) in a bowl');
@@ -262,6 +412,7 @@ test('everybody decides how a recipe looks', async ({ page }) => {
 
 test('two people change the same recipe', async ({ page }) => {
 	await signIn(page, '/recipe/Kartoffelsuppe/edit');
+	await press(page, /^Text$/);
 	const editor = text(page);
 	const mine = (await editor.inputValue()).replace('Kartoffelsuppe', 'Meine Suppe');
 	await editor.fill(mine);
@@ -293,7 +444,7 @@ test('writing, losing and getting back a recipe', async ({ page }) => {
 	await amount(page, 'lentils', '200 g');
 	expect(existsSync(file('Lentil Curry'))).toBe(true);
 
-	await press(page, 'More about this recipe');
+	await follow(page, 'Edit');
 	await press(page, 'Delete');
 	await expect(page.getByRole('link', { name: /Erdkruste/ })).toBeVisible();
 	expect(existsSync(file('Lentil Curry'))).toBe(false);
@@ -303,13 +454,32 @@ test('writing, losing and getting back a recipe', async ({ page }) => {
 	expect(load('Lentil Curry')).toContain('@lentils{200%g} cook.');
 });
 
+test('nobody is corrected before having written anything', async ({ page }) => {
+	await signIn(page, '/new');
+	const hints = page.getByText(/There is no/);
+	await expect(text(page)).toBeFocused();
+	await page.keyboard.type('Soup');
+	await expect(text(page)).toHaveValue(/^title: Soup$/m);
+	await expect(hints).toHaveCount(0);
+
+	await text(page).press('Control+End');
+	await page.keyboard.type('Simmer @water{1%l}.');
+	// While the keyboard is open, there is no room for hints
+	await text(page).blur();
+	await expect(page.getByText('1 step, 1 ingredient, 0 tools')).toBeVisible();
+	await text(page).fill('Simmer.');
+	await expect(hints).toHaveCount(2);
+});
+
 test('nothing that was typed gets lost', async ({ page }) => {
 	// While somebody writes, somebody else deletes the recipe
 	await signIn(page, '/recipe/Kartoffelsuppe/edit');
+	await press(page, /^Text$/);
 	const mine = (await text(page).inputValue()).replace('Kartoffelsuppe', 'Meine Suppe');
 	await text(page).fill(mine);
 	rmSync(file('Kartoffelsuppe'));
 	await page.reload();
+	await press(page, /^Text$/);
 	await expect(text(page)).toHaveValue(mine);
 	await press(page, 'Save');
 	await expect(page.getByText('This recipe was deleted in the meantime.')).toBeVisible();
@@ -355,24 +525,22 @@ test('two phones show the same recipe', async ({ page: mine, context, browser })
 		await press(page, /^More$/);
 		await amount(page, 'Milch', '375 ml');
 	}
-	await press(theirs, 'Save as standard');
-	await expect(theirs.getByText('Now written for 6 Portionen')).toBeVisible();
+	await press(theirs, 'Set as standard');
+	await expect(theirs.getByText('Saved as the standard')).toBeVisible();
 	await lookAgain(mine);
 	await expect(mine.getByRole('button', { name: 'Reset' })).toBeHidden();
-	await expect(mine.getByRole('button', { name: '6 Portionen' })).toBeVisible();
+	await expect(portions(mine)).toHaveText('6');
 	await amount(mine, 'Milch', '375 ml');
 
 	// An amount that has been open for a while does not replace a newer one
-	await press(mine, /Milch, 375/);
-	await press(theirs, /Milch, 375/);
-	await theirs.getByRole('textbox', { name: 'Amount' }).fill('400');
-	await press(theirs, 'Change only Milch');
+	for (const page of [mine, theirs]) await follow(page, 'Edit');
+	await field(theirs, 'Milch').fill('400');
+	await press(theirs, 'Save');
 	await amount(theirs, 'Milch', '400 ml');
-	await lookAgain(mine);
-	await amount(mine, 'Milch', '400 ml');
-	await mine.getByRole('textbox', { name: 'Amount' }).fill('500');
-	await press(mine, 'Change only Milch');
-	await expect(mine.getByText('Not changed.')).toBeVisible();
+	await field(mine, 'Milch').fill('500');
+	await press(mine, 'Save');
+	await press(mine, 'Take the other version');
+	await expect(field(mine, 'Milch')).toHaveValue('400');
 	expect(load('Pfannkuchen')).toContain('@Milch{400%ml}');
 });
 
@@ -383,9 +551,9 @@ test('what is saved stays on the screen, and a stuck network keeps nobody waitin
 	lose(/^GET/);
 	await page.reload();
 	await expect(page.getByRole('heading', { name: 'Pfannkuchen', level: 1 })).toBeVisible({ timeout: 2000 });
-	await press(page, /Milch, 250/);
-	await page.getByRole('textbox', { name: 'Amount' }).fill('300');
-	await press(page, 'Change only Milch');
+	await follow(page, 'Edit');
+	await field(page, 'Milch').fill('300');
+	await press(page, 'Save');
 	await expect(page.getByText('No connection')).toBeVisible({ timeout: 10_000 });
 	await amount(page, 'Milch', '300 ml');
 	expect(load('Pfannkuchen')).toContain('@Milch{300%ml}');
@@ -402,6 +570,7 @@ test('an app that stays open goes on with the new version after an update', asyn
 	await page.waitForTimeout(3000);
 	expect(await sameStart()).toBe(true);
 
+	await follow(page, 'Edit');
 	const arrived = page.evaluate(
 		() =>
 			new Promise<void>((done) =>
@@ -413,7 +582,6 @@ test('an app that stays open goes on with the new version after an update', asyn
 	await arrived;
 
 	// It waits as long as there is something to take back
-	await press(page, 'More about this recipe');
 	await press(page, 'Delete');
 	await expect(page.getByRole('link', { name: /Erdkruste/ })).toBeVisible();
 	expect(await sameStart()).toBe(true);
@@ -428,7 +596,7 @@ test('taking something back works as soon as there is a connection', async ({ pa
 	const original = load('Pfannkuchen');
 	await signIn(page, '/recipe/Pfannkuchen');
 	await copied(page);
-	await press(page, 'More about this recipe');
+	await follow(page, 'Edit');
 	await press(page, 'Delete');
 	await expect(page.getByText('Pfannkuchen deleted')).toBeVisible();
 
@@ -454,14 +622,14 @@ test('ticks and amounts last for 60 hours', async ({ page }) => {
 		await after(hours);
 		await page.reload();
 		await expect(step).toBeChecked();
-		await expect(page.getByRole('button', { name: '5 Portionen' })).toBeVisible();
+		await expect(portions(page)).toHaveText('5');
 	}
 	await after(161);
 	await page.goto('/');
 	await expect(page.getByRole('link', { name: /Pfannkuchen/ })).not.toContainText('done');
 	await page.goto('/recipe/Pfannkuchen');
 	await expect(step).not.toBeChecked();
-	await expect(page.getByRole('button', { name: '4 Portionen' })).toBeVisible();
+	await expect(portions(page)).toHaveText('4');
 });
 
 test('signing out leaves no recipes behind', async ({ page }) => {
@@ -483,14 +651,9 @@ test('odd files and long names', async ({ page }) => {
 	const title = page.getByRole('heading', { name: 'Zwetschgenstreuselkuchen' });
 	expect(await title.evaluate((h1) => h1.scrollWidth <= h1.clientWidth)).toBe(true);
 
-	// A tap between two buttons is not a tap beside the sheet
-	await press(page, /Zwetschgen, 1.25/);
-	const sheet = page.getByRole('dialog', { name: 'Zwetschgen' });
-	const { x, y, width } = (await sheet.boundingBox())!;
-	await page.mouse.click(x + 6, y + 100);
-	await expect(sheet).toBeVisible();
-	await page.mouse.click(x + width / 2, y - 30);
-	await expect(sheet).toBeHidden();
+	// Without a heading, there is nothing shorter than the text
+	await press(page, 'In short');
+	await expect(page.getByText('backen.')).toBeVisible();
 });
 
 test.describe('on a phone that is set to German', () => {

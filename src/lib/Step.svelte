@@ -17,7 +17,9 @@
 	}
 	let { step, brief = false, picture, done = $bindable(false) }: Props = $props();
 
-	const { place, joined } = $derived(settings.current);
+	const { place, joined, strike } = $derived(settings.current);
+	/** Without a heading, the text is all that says what to do. */
+	const short = $derived(brief && !!step.title);
 	const asList = $derived(place === 'list');
 	const timers = $derived(step.parts.filter((part) => part.kind === 'timer'));
 	const needed = $derived(
@@ -28,18 +30,20 @@
 </script>
 
 {#snippet timer(text: string)}
-	<Mark kind="time" where={brief ? 'brief' : 'text'}>{text.replaceAll(' ', '\u00a0')}</Mark>
+	<Mark kind="time" where={short ? 'brief' : 'text'}>{text.replaceAll(' ', '\u00a0')}</Mark>
 {/snippet}
 
-<label class={{ done, brief }}>
+<label class={{ done, struck: done && strike, brief }}>
 	<input type="checkbox" bind:checked={done} aria-labelledby="step-{step.number}" />
 	<div>
 		<div class="top">
-			<h3 id="step-{step.number}"><i>{step.number}</i>{step.title}</h3>
-			{#if brief}{#each timers as { text }}{@render timer(text)}{/each}{/if}
+			<h3 id="step-{step.number}">{step.title || t('Step {number}', { number: step.number })}</h3>
+			{#if short}<span class="timers">
+					{#each timers as { text }}{@render timer(text)}{/each}
+				</span>{/if}
 		</div>
 
-		{#if (brief || asList) && needed.length}
+		{#if (short || asList) && needed.length}
 			<ul>
 				{#each needed as { kind, name, optional, amount, state }}
 					<li>
@@ -59,7 +63,7 @@
 			</ul>
 		{/if}
 
-		{#if !brief}
+		{#if !short}
 			<p class="text">
 				{#each step.parts as part}
 					{#if part.kind === 'text'}<Words text={part.text} where="text" />
@@ -75,73 +79,79 @@
 
 <style>
 	label {
+		/* All text of a finished step is alike and fades, but can still be read */
+		--faded: color-mix(in srgb, var(--dim) 85%, var(--bg));
 		display: grid;
-		grid-template-columns: 24px minmax(0, 1fr);
+		grid-template-columns: 22px minmax(0, 1fr);
 		column-gap: 14px;
-		padding: 20px 0 22px;
+		padding: 11px 0;
 		cursor: pointer;
 	}
 	.brief {
-		padding: 12px 0 14px;
+		padding: 9px 0;
 	}
 	input {
 		margin-top: 2px;
 	}
-	/* Everything fades alike, from a stronger text, so that it stays readable and the colours can be told apart */
 	.done > div {
-		--dim: var(--ink);
-		--soft: var(--ink);
-		opacity: 0.6;
+		--ink: var(--faded);
+		--dim: var(--faded);
+		--soft: var(--faded);
+	}
+	.done :global(.mark) {
+		opacity: 0.85;
+	}
+	.struck :is(.text, li) {
+		text-decoration: line-through;
+		text-decoration-thickness: 1px;
 	}
 
 	.top {
 		display: flex;
 		flex-wrap: wrap;
+		justify-content: space-between;
 		align-items: center;
 		gap: 4px 10px;
+	}
+	.timers {
+		display: flex;
+		gap: 5px;
+		margin-left: auto;
 		color: var(--dim);
+		font-size: var(--aside);
+	}
+	h3,
+	.text {
+		font-size: var(--text);
+		line-height: 1.42;
 	}
 	h3 {
-		flex: 1;
 		color: var(--ink);
-		font-size: var(--title);
-		font-weight: 600;
-		line-height: 1.35;
 	}
-	h3 i {
-		margin-right: 7px;
-		color: var(--soft);
-		font-style: normal;
-		font-weight: 500;
-	}
-
 	/* The heading leads, and the text steps back */
 	.text {
-		margin-top: 8px;
+		margin-top: 2px;
 		color: var(--dim);
-		font-size: var(--text);
-		line-height: 1.55;
 	}
 	img {
 		display: block;
 		width: 100%;
 		aspect-ratio: 3 / 2;
-		margin-top: 14px;
-		border-radius: 12px;
+		margin: 10px 0 4px;
+		border-radius: 16px;
 		background: var(--field);
 		object-fit: cover;
 	}
 	.note {
-		margin-top: 10px;
+		margin-top: 6px;
 		color: var(--soft);
-		font-size: 15px;
+		font-size: var(--aside);
 	}
 
 	ul {
-		margin: 6px 0 12px;
-		padding-right: 9px;
+		margin: 4px 0 8px;
 		color: var(--soft);
-		font-size: 15px;
+		font-size: var(--aside);
 		line-height: 1.6;
 	}
 	li {
@@ -159,12 +169,12 @@
 	}
 	li small {
 		color: var(--soft);
-		font-size: 14px;
+		font-size: var(--fine);
 	}
 	/* The list is all there is, so it is as clear as the text would be */
 	.brief ul {
-		margin: 8px 0 0;
+		margin: 4px 0 0;
 		color: var(--dim);
-		font-size: 17px;
+		font-size: var(--label);
 	}
 </style>

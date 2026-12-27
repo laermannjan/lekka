@@ -51,6 +51,8 @@ export interface Mention {
 	shown: string;
 	optional: boolean;
 	amount?: Amount;
+	/** "{=1}" stays the same however much one cooks. */
+	fixed: boolean;
 	/** The parser took an amount for words although there is a number in it: "1,5" or "200g" */
 	unclear: boolean;
 	/** What stands in brackets behind it: "ca. 50 °C" */
@@ -62,6 +64,8 @@ export interface Food {
 	name: string;
 	optional: boolean;
 	total?: Amount;
+	/** No step uses an amount of it that grows with the recipe. */
+	fixed: boolean;
 	uses: { step: number; amount?: Amount; state: string }[];
 }
 
@@ -192,6 +196,7 @@ function readItem(item: Item, parsed: CooklangRecipe): Part[] {
 			shown: alias ?? name,
 			optional: modifiers?.includes('OPT') ?? false,
 			amount,
+			fixed: !quantity?.scalable,
 			unclear: /[\d¼-¾⅐-⅞]/.test(words),
 			state: [words, note].filter(Boolean).join(', ')
 		}
@@ -232,11 +237,12 @@ export function keyOf({ name, amount }: Mention): string {
 function gather(steps: Step[]): Food[] {
 	const foods = new Map<string, Food>();
 	for (const mention of mentions(steps, 'food')) {
-		const { name, optional, amount, state, step } = mention;
+		const { name, optional, amount, fixed, state, step } = mention;
 		const key = keyOf(mention);
-		const food = foods.get(key) ?? { key, name, optional, uses: [] };
+		const food = foods.get(key) ?? { key, name, optional, fixed, uses: [] };
 		if (amount) food.total = food.total ? add(food.total, amount) : amount;
 		food.optional &&= optional;
+		food.fixed &&= fixed;
 		food.uses.push({ step, amount, state });
 		foods.set(key, food);
 	}

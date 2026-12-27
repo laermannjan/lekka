@@ -11,10 +11,10 @@ export const notice: { current: Notice | null } = $state({ current: null });
 
 let timer: ReturnType<typeof setTimeout>;
 
-export function tell(text: string, undo?: Notice['undo']) {
+export function tell(text: string, undo?: Notice['undo'], time = undo ? 9000 : 4000) {
 	clearTimeout(timer);
 	notice.current = { text, undo };
-	timer = setTimeout(() => (notice.current = null), undo ? 9000 : 4000);
+	timer = setTimeout(() => (notice.current = null), time);
 }
 
 /** For changes to a recipe that the server did not take */

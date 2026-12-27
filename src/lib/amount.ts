@@ -21,22 +21,9 @@ const FRACTIONS: [number, string][] = [
 	[1, '']
 ];
 
-/** Units that can be turned into each other, in grams and in millilitres */
-const SIZES: Record<string, number>[] = [
-	{ mg: 0.001, g: 1, kg: 1000 },
-	{ ml: 1, cl: 10, l: 1000, tsp: 5, tbsp: 15, TL: 5, EL: 15 }
-];
-
 /** Both amounts must have the same unit. */
 export function add(a: Amount, b: Amount): Amount {
 	return { low: a.low + b.low, high: a.high + b.high, unit: a.unit };
-}
-
-/** The same amount in another unit, null if there is no telling, as with grams and spoons. */
-export function convert({ low, high, unit: from }: Amount, to: string): Amount | null {
-	const sizes = SIZES.find((sizes) => from in sizes && to in sizes);
-	const factor = from === to ? 1 : sizes && sizes[from] / sizes[to];
-	return factor ? { low: low * factor, high: high * factor, unit: to } : null;
 }
 
 /** Rounds to what one could measure in a kitchen. */
@@ -51,52 +38,6 @@ function round(value: number, unit: string): number {
 	return Math.round(value * parts) / parts;
 }
 
-/**
- * Shares an amount out between steps that have used `parts` of it so far. The shares add up to exactly
- * that amount.
- *
- * As long as a range such as "40–60 g" can take up the difference, it does, and every other step keeps
- * its amount. Beyond that, all of them grow or shrink alike.
- */
-export function share(amount: Amount, parts: Amount[]): Amount[] {
-	const { unit } = parts[0];
-	const wanted = convert(amount, unit) ?? amount;
-	const whole = parts.reduce(add);
-	const exact = (sum: number) =>
-		parts.map(({ low, high }) => {
-			if (sum < whole.low) return (sum * low) / whole.low;
-			if (sum > whole.high) return sum * (high / whole.high || 0);
-			return low + (high - low) * ((sum - whole.low) / (whole.high - whole.low) || 0);
-		});
-
-	const from = exact(wanted.low);
-	const lows = settle(
-		parts.map(({ low }) => low),
-		from,
-		wanted.low,
-		unit
-	);
-	// Rounding both ends on their own could turn a narrow range around
-	const more = settle(
-		parts.map(() => 0),
-		exact(wanted.high).map((high, index) => high - from[index]),
-		wanted.high - wanted.low,
-		unit
-	);
-	return parts.map((_, index) => {
-		const own = { low: lows[index], high: lows[index] + more[index], unit };
-		return convert(own, amount.unit) ?? { ...own, unit: amount.unit };
-	});
-}
-
-/** Rounds what changes. What is then missing from `sum` goes to where the most changes. */
-function settle(before: number[], after: number[], sum: number, unit: string): number[] {
-	const changes = after.map((value, index) => Math.abs(value - before[index]));
-	const rounded = after.map((value, index) => (changes[index] ? round(value, unit) : value));
-	rounded[changes.indexOf(Math.max(...changes))] += sum - rounded.reduce((a, b) => a + b);
-	return rounded;
-}
-
 export function show(amount: Amount): string {
 	const { low, high, unit } = tidy(amount);
 	const number = METRIC.includes(unit) ? showNumber : fraction;
@@ -104,9 +45,11 @@ export function show(amount: Amount): string {
 	return (from === to ? from : `${from}–${to}`) + (unit && `\u00a0${unit}`);
 }
 
-/** "2 servings", "½ loaf" */
-export function showPortions(count: number, [one, many]: [string, string]): string {
-	return `${fraction(count)} ${count > 1 ? many : one}`;
+/** How many portions: "1½", but "0.8" if a food decided how much it is */
+export function showPortions(count: number): string {
+	const quarters = Math.round(count * 4) / 4;
+	const exact = quarters > 0 && Math.abs(quarters - count) < TINY;
+	return exact ? fraction(quarters) : showNumber(Math.round(count * 100) / 100);
 }
 
 export function showNumber(value: number): string {
@@ -126,17 +69,18 @@ export function readAmount([from, to = from]: string[], unit: string): Amount | 
 	return low && high && low <= high ? { low, high, unit } : null;
 }
 
-/** How far − and + go from a value, depending on how one would measure it */
-export function stepAt(value: number, unit: string): number {
-	if (['g', 'ml'].includes(unit)) return value >= 200 ? 10 : value >= 50 ? 5 : 1;
-	return unit ? 0.25 : 0.5;
+/** Nobody eats 1.75 portions. From 2 on, they go up one by one. */
+const PORTIONS = [0.25, 0.5, 1, 1.5, 2];
+const TINY = 1e-6;
+
+export function morePortions(count: number): number {
+	return PORTIONS.find((next) => next > count + TINY) ?? Math.floor(count + TINY) + 1;
 }
 
-/** The next multiple of `step` above or below, never less than one step. */
-export function nudge(value: number, step: number, direction: 1 | -1): number {
-	const steps = value / step;
-	const next = direction > 0 ? Math.floor(steps + 1e-6) + 1 : Math.ceil(steps - 1e-6) - 1;
-	return Math.max(1, next) * step;
+/** Null if there is nothing below */
+export function lessPortions(count: number): number | null {
+	if (count > 2 + TINY) return Math.max(2, Math.ceil(count - TINY) - 1);
+	return PORTIONS.findLast((next) => next < count - TINY) ?? null;
 }
 
 function fraction(value: number): string {

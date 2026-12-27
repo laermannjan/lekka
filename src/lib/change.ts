@@ -1,5 +1,5 @@
 import { invalidate } from '$app/navigation';
-import { saveRecipe } from './api.ts';
+import { removeRecipe, saveRecipe } from './api.ts';
 import { progressOf } from './device.svelte.ts';
 import type { Entry } from './entry.ts';
 import { t } from './language.ts';
@@ -42,6 +42,19 @@ export async function change(
 		if (asWritten) showFor(name, servings);
 		await reload();
 	});
+}
+
+/** Deletes a recipe with its pictures, and offers to bring both back. */
+export async function remove(entry: Entry) {
+	const { name, text, title, pictures } = entry;
+	const back = await rescue(Object.values(pictures));
+	await removeRecipe(entry);
+	const restore = async () => {
+		await saveRecipe(name, text, null);
+		await back();
+		await reload();
+	};
+	tell(t('{title} deleted', { title }), restore, 30_000);
 }
 
 function showFor(name: string, servings: number | null) {
