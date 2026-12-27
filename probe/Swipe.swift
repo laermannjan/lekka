@@ -30,7 +30,8 @@ final class Swipe: XCTestCase {
 		say("check mark"); press("Convert"); shot("4-done")
 		say("pull at the top"); at(0.5, 0.3).press(forDuration: 0.05, thenDragTo: at(0.5, 0.75), withVelocity: .default, thenHoldForDuration: 1); sleep(1)
 		say("edit"); press("Edit"); sleep(1); shot("5-edit")
-		say("a field low on the screen"); at(0.68, safari ? 0.70 : 0.76).tap(); sleep(4); shot("6-field"); type("77"); shot("7-typed")
+		say("a field low on the screen"); at(0.68, 0.70).tap(); sleep(4); shot("6-field"); type("77"); shot("7-typed")
+		say("the field above it"); at(0.68, safari ? 0.31 : 0.31).tap(); sleep(3); shot("7b-other")
 		say("the text"); press("Save"); sleep(1); shot("8-saved"); press("Edit"); press("Text"); at(0.4, 0.6).tap(); sleep(4); type(" NEW"); shot("9-text"); press("Save"); sleep(1)
 		say("search"); press("Recipes"); sleep(2); at(0.4, safari ? 0.86 : 0.925).tap(); sleep(4); shot("a-search"); type("sal"); shot("b-search")
 	}
