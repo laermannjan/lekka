@@ -211,15 +211,15 @@ main{padding-top:38px;overflow-anchor:none}main h2{margin-bottom:4px}
 <style>
 #write:not([hidden]){display:flex;flex-direction:column;max-width:720px;margin:auto;padding:0 16px max(14px,env(safe-area-inset-bottom,0px))}
 #write .bar{width:100%;padding:8px 0;pointer-events:auto}#store{padding:0 18px;border-radius:22px;font-weight:600}#store:disabled{background:var(--field);color:var(--soft)}
-#keys{display:flex;gap:6px;margin-bottom:8px}#keys button{flex:1 1 auto;min-height:38px;padding:0 4px;border-radius:19px;background:var(--field);font-size:15px}
+#keys{display:flex;gap:6px;margin-top:8px}#keys button{flex:1 1 auto;min-height:38px;padding:0 4px;border-radius:19px;background:var(--field);font-size:15px}
 #text{flex:1;display:block;width:100%;padding:14px 16px;border:0;border-radius:20px;background:var(--field);font-size:16px;line-height:1.6;resize:none;overscroll-behavior:contain;outline:0}
 #below{display:flex;align-items:start;justify-content:space-between;gap:8px;padding:10px 0 0 4px}#report{flex:1;padding-top:6px;font-size:15px;line-height:1.4;color:var(--soft);max-height:30vh;overflow:auto}#report li{margin-top:4px}#report .stop{color:var(--heat)}
-/* Mit Bildschirmtastatur bleibt gut die Hälfte frei. Dort passt alles hinein, also muss nichts verrutschen. */
+/* Mit Bildschirmtastatur bleibt gut die Hälfte frei. Dort passt alles hinein, und das Textfeld liegt in der Mitte. Sonst schiebt das iPhone es dorthin. */
 @media(pointer:coarse){#write:has(#text:focus){height:50svh;padding-bottom:0}#write:has(#text:focus) #below{display:none}}
 </style>
 <nav class="bar"><button class="round" id="cancel" aria-label="Abbrechen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button class="main" id="store">Speichern</button></nav>
-<div id="keys" role="toolbar" aria-label="Einfügen"><button data-k="step">Schritt</button><button data-k="food">Zutat</button><button data-k="tool">Gerät</button><button data-k="time">Zeit</button><button data-k="note">Notiz</button></div>
 <textarea id="text" aria-label="Rezept als Text" spellcheck="false" autocapitalize="sentences"></textarea>
+<div id="keys" role="toolbar" aria-label="Einfügen"><button data-k="step">Schritt</button><button data-k="food">Zutat</button><button data-k="tool">Gerät</button><button data-k="time">Zeit</button><button data-k="note">Notiz</button></div>
 <div id="below"><div id="report" aria-live="polite"></div><button class="small" id="copy">Kopieren</button><button class="small warn" id="drop">Löschen</button></div>
 </section>
 
