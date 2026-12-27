@@ -87,7 +87,8 @@
 	let tapped = 0;
 	function follow() {
 		requestAnimationFrame(() => {
-			const below = tapped - field.getBoundingClientRect().bottom + 60;
+			// By then, somebody may have left already
+			const below = field && tapped - field.getBoundingClientRect().bottom + 60;
 			if (below > 0) field.scrollTop += below;
 		});
 	}
@@ -262,6 +263,7 @@
 	.bar {
 		flex: none;
 		width: 100%;
+		margin: 0;
 	}
 	.save {
 		padding: 0 18px;
@@ -330,7 +332,8 @@
 			margin-top: 0;
 		}
 		.editor:has(textarea:focus) .report,
-		.editor:has(:is(textarea, :global(input)):focus) .dock {
+		.editor:has(textarea:focus) .dock,
+		.editor:has(:global(input:focus)) .dock {
 			display: none;
 		}
 	}

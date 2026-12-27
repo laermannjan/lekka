@@ -109,7 +109,11 @@
 					<button
 						class="amount"
 						data-food={food.key}
-						onclick={() => edit(food)}
+						onclick={(event) => {
+							// Otherwise, Safari takes it for a tap on the label as well
+							event.preventDefault();
+							edit(food);
+						}}
 						aria-label={t('Change amount: {food}, {amount}', { food: food.name, amount: show(food.total) })}
 					>
 						{show(food.total)}

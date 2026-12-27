@@ -156,6 +156,7 @@ test('changing single amounts of a recipe, while nothing else follows', async ({
 	await field(page, 'Salz').nth(1).fill('9');
 	await field(page, 'Wasser up to').fill('80');
 	await field(page, 'Makes').fill('2');
+	await field(page, 'Makes').blur();
 
 	const changed = original
 		.replace('servings: 1', 'servings: 2')
@@ -170,6 +171,39 @@ test('changing single amounts of a recipe, while nothing else follows', async ({
 	expect(load('Roggenquarkbrot')).toBe(changed);
 	await press(page, 'Undo');
 	await expect.poll(() => load('Roggenquarkbrot')).toBe(original);
+});
+
+test('a keyboard on the screen covers neither the field nor the button to save', async ({ page }) => {
+	const middle = async (part: Locator) => {
+		const { x, y, width, height } = (await part.boundingBox())!;
+		return { x: x + width / 2, y: y + height / 2 };
+	};
+	const tap = async (part: Locator) => {
+		const { x, y } = await middle(part);
+		await page.touchscreen.tap(x, y);
+	};
+	const half = page.viewportSize()!.height / 2;
+	const save = page.getByRole('button', { name: 'Save' });
+	await signIn(page, '/recipe/Roggenquarkbrot/edit');
+	const top = await middle(save);
+
+	// The first one is in the lower half at first, and the next ones only come into sight on the way
+	for (const food of ['Roggenschrot', 'Sonnenblumenkerne', 'Magerquark']) {
+		await tap(field(page, food));
+		await expect(field(page, food)).toBeFocused();
+		expect((await middle(field(page, food))).y).toBeLessThan(half);
+		expect(await middle(save)).toEqual(top);
+		await expect(page.getByRole('toolbar')).toBeHidden();
+	}
+	await tap(page.getByRole('heading', { name: 'Hauptteig mischen' }));
+	await expect(field(page, 'Magerquark')).not.toBeFocused();
+
+	await press(page, /^Text$/);
+	await tap(text(page));
+	await expect(text(page)).toBeFocused();
+	const insert = page.getByRole('button', { name: 'Ingredient' });
+	expect((await middle(insert)).y).toBeLessThan(half);
+	expect(await middle(save)).toEqual(top);
 });
 
 test('only the content of a screen scrolls, and coming back leads to where one was', async ({ page }) => {
