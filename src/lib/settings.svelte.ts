@@ -4,8 +4,11 @@ import type { Text } from './language.ts';
 /** What stands out in a recipe. A note is what stands in brackets behind a food or tool. */
 export type Kind = 'food' | 'amount' | 'note' | 'tool' | 'time' | 'heat';
 
-/** The colours that colors.css knows. "none" is that of the text around it, "soft" is dimmed. */
-export type Color = 'none' | 'soft' | 'yellow' | 'red' | 'violet' | 'blue' | 'teal' | 'green';
+/** The colours that colors.css knows */
+export type Hue = 'red' | 'orange' | 'yellow' | 'green' | 'teal' | 'blue' | 'violet' | 'pink';
+
+/** "none" is the colour of the text around it, "soft" is dimmed. */
+export type Color = 'none' | 'soft' | Hue;
 
 /** How one kind looks */
 export interface Style {
@@ -26,8 +29,8 @@ export interface Settings extends Record<Kind, Style> {
 	open: 'full' | 'brief';
 	look: 'auto' | 'light' | 'dark';
 	/** What the colours look like, and the one for buttons and ticks. Both are in colors.css. */
-	palette: 'calm' | 'vivid' | 'earthy' | 'pastel';
-	accent: 'neutral' | 'pumpkin' | 'plum' | 'petrol';
+	palette: 'calm' | 'vivid' | 'earthy' | 'pastel' | 'mono';
+	accent: 'neutral' | Hue;
 	/** Whether the text of a finished step is struck through */
 	strike: boolean;
 }
@@ -59,28 +62,25 @@ export const KINDS: Record<Kind, Text> = {
 	heat: 'Temperatures'
 };
 export const FONTS: Record<Style['font'], Text> = { normal: 'Normal', bold: 'Bold', italic: 'Italic' };
-export const COLORS: Record<Color, Text> = {
-	none: 'Like the text',
-	soft: 'Dimmed',
-	yellow: 'Yellow',
+export const HUES: Record<Hue, Text> = {
 	red: 'Red',
-	violet: 'Violet',
-	blue: 'Blue',
+	orange: 'Orange',
+	yellow: 'Yellow',
+	green: 'Green',
 	teal: 'Teal',
-	green: 'Green'
+	blue: 'Blue',
+	violet: 'Violet',
+	pink: 'Pink'
 };
+export const COLORS: Record<Color, Text> = { none: 'Like the text', soft: 'Dimmed', ...HUES };
 export const PALETTES: Record<Settings['palette'], Text> = {
 	calm: 'Calm',
 	vivid: 'Vivid',
 	earthy: 'Earthy',
-	pastel: 'Pastel'
+	pastel: 'Pastel',
+	mono: 'Grey'
 };
-export const ACCENTS: Record<Settings['accent'], Text> = {
-	neutral: 'Neutral',
-	pumpkin: 'Pumpkin',
-	plum: 'Plum',
-	petrol: 'Petrol'
-};
+export const ACCENTS: Record<Settings['accent'], Text> = { neutral: 'Neutral', ...HUES };
 export const OTHERS: { name: 'size' | 'open' | 'look'; title: Text; values: Record<string, Text> }[] = [
 	{ name: 'size', title: 'Font size', values: { small: 'Small', normal: 'Normal', large: 'Large' } },
 	{ name: 'open', title: 'Open recipes', values: { full: 'Full text', brief: 'In short' } },

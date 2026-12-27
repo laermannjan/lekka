@@ -342,8 +342,13 @@ test('pictures from the phone, and where they go when the recipe changes', async
 });
 
 test('everybody decides how a recipe looks', async ({ page }) => {
-	const look = (kind: string) => page.locator('details', { has: page.locator('summary', { hasText: kind }) });
-	const sample = page.getByRole('main').locator('[inert]');
+	const choose = (what: string) => page.getByRole('radio', { name: what, exact: true }).check();
+	const color = (name: string) =>
+		page
+			.getByRole('group', { name: /^Colour:/ })
+			.getByRole('radio', { name, exact: true })
+			.check();
+	const sample = page.getByRole('group', { name: 'Preview' });
 	const colorOf = (words: string) =>
 		page
 			.getByRole('main')
@@ -353,13 +358,16 @@ test('everybody decides how a recipe looks', async ({ page }) => {
 			.evaluate((element) => getComputedStyle(element).color);
 
 	await signIn(page, '/settings');
-	await look('Ingredients').locator('summary').click();
-	await look('Ingredients').getByRole('radio', { name: 'Yellow' }).check();
-	await look('Amounts').locator('summary').click();
-	await look('Amounts').getByRole('radio', { name: 'water (285 g)' }).check();
+	await color('Yellow');
+	// A tap on a word leads to what can be changed about it
+	await sample.getByText('12\u00a0h').click();
+	await expect(page.getByRole('radio', { name: 'Times' })).toBeChecked();
+	await color('Pink');
+	await choose('Amounts');
+	await choose('water (285 g)');
 	await expect(sample).toContainText('sourdough (50 g; ripe) and water (285 g; about 50 °C) in a bowl');
-	await look('Amounts').getByRole('switch', { name: 'Look like the ingredient' }).uncheck();
-	await look('Amounts').getByRole('radio', { name: 'Violet' }).check();
+	await page.getByRole('switch', { name: 'Look like the ingredient' }).uncheck();
+	await color('Violet');
 
 	await page.goto('/recipe/Pfannkuchen');
 	const [milk, amount] = [await colorOf('Milch'), await colorOf('250\u00a0ml')];
@@ -368,6 +376,19 @@ test('everybody decides how a recipe looks', async ({ page }) => {
 	// Foods keep their colour in the short version. Amounts do so only if somebody wants that.
 	expect(await colorOf('Milch')).toBe(milk);
 	expect(await colorOf('250\u00a0ml')).not.toBe(amount);
+
+	// The accent is for buttons and ticks, and leaves the words alone
+	await page.goto('/settings');
+	const accent = () =>
+		page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tint'));
+	const neutral = await accent();
+	await page
+		.getByRole('group', { name: /^Accent/ })
+		.getByRole('radio', { name: 'Teal' })
+		.check();
+	expect(await accent()).not.toBe(neutral);
+	await page.goto('/recipe/Pfannkuchen');
+	expect(await colorOf('Milch')).toBe(milk);
 
 	// A palette changes what the colours look like, but not what has which
 	await page.goto('/settings');

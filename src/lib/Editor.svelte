@@ -318,7 +318,7 @@
 	}
 	.missing,
 	.remove {
-		color: var(--red);
+		color: var(--warn);
 	}
 
 	/*
@@ -345,7 +345,7 @@
 		padding: 14px 16px;
 		overflow: auto;
 		border-radius: 20px;
-		box-shadow: inset 0 0 0 1.5px var(--red);
+		box-shadow: inset 0 0 0 1.5px var(--warn);
 	}
 	section button {
 		margin: 6px 6px 6px 0;
