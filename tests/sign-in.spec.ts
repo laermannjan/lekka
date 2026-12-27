@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { cpSync, mkdirSync } from 'node:fs';
 import { network } from './network.ts';
 
@@ -20,7 +20,9 @@ test('sign in', async ({ page }) => {
 	try {
 		await page.goto('/recipe/Erdkruste');
 		say('--- goto done');
-		await page.getByPlaceholder('Enter any login').fill('Jan');
+		const name = page.getByPlaceholder('Enter any login');
+		await expect(name).toBeFocused();
+		await name.fill('Jan');
 		await page.getByPlaceholder('and password').fill('anything');
 		say('--- filled');
 		await page.getByRole('button', { name: 'Sign-in' }).click();
