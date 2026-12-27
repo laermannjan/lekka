@@ -167,7 +167,7 @@ test('changing single amounts of a recipe, while nothing else follows', async ({
 	await press(page, 'Amounts');
 	await expect(field(page, 'Salz').nth(1)).toHaveValue('9');
 	await press(page, 'Save');
-	await expect(page.getByText('Saved')).toBeVisible();
+	await expect(page.getByText(/^Saved/)).toBeVisible();
 	expect(load('Roggenquarkbrot')).toBe(changed);
 	await press(page, 'Undo');
 	await expect.poll(() => load('Roggenquarkbrot')).toBe(original);
