@@ -26,7 +26,10 @@ final class Swipe: XCTestCase {
 	}
 	func recipe() {
 		shot("1"); say("an amount further down"); press("Menge Sonnenblumenkerne"); shot("2-amount"); type("200"); shot("3-typed")
-		say("Nur diese Zutat"); press("Nur diese Zutat"); shot("4-only"); say("OK"); press("Übernehmen"); shot("5-done"); swipe(0.7, 0.3); shot("6-after")
+		say("check mark"); press("Umrechnen"); shot("4-done")
+		say("edit"); press("Bearbeiten"); shot("5-edit")
+		say("a field low on the screen"); at(0.68, name_.hasPrefix("safari") ? 0.72 : 0.78).tap(); sleep(4); shot("6-field"); type("77"); shot("7-field-typed")
+		say("save"); press("Speichern"); shot("8-saved")
 	}
 	func write() {
 		shot("1"); say("tap into the text, low"); at(0.4, 0.68).tap(); sleep(4); if app.buttons["Continue"].exists { app.buttons["Continue"].tap(); sleep(2) }; shot("2-focus"); type(" NEU"); shot("3-typed")

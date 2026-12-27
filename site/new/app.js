@@ -100,7 +100,7 @@ $('back').onclick=()=>{$('find').value='';shelve();go('')};
 let recipe,foods,tools,base,one,many,state={factor:1,foods:[],steps:[]},undo=null;
 const save=()=>keepIn(recipe.id,state);
 const scaled=(n,fixed)=>fixed?n:n*state.factor;
-const count=n=>{const w=Math.floor(n+1e-9),r=n-w;return Math.abs(r-.5)<.001?(w||'')+'½':comma(Math.round(n*100)/100)};
+const count=n=>{const w=Math.floor(n+1e-9),part={.25:'¼',.5:'½',.75:'¾'}[Math.round((n-w)*1000)/1000];return part?(w||'')+part:comma(Math.round(n*100)/100)};
 const dash=s=>s.replace(/(\d)-(\d)/g,'$1–$2');
 const tight=s=>s.replace(/ /g,'\u00a0');
 /* Jedes Wort im Aussehen, das für seine Art gewählt ist. In Kurzfassung und Liste zählt davon nur die Farbe. */
@@ -146,15 +146,17 @@ function turn(id){
   $('steps').innerHTML=recipe.steps.map(row).join('');[...$('steps').children].forEach((li,i)=>{const p=pictureOf(recipe,i+1);if(p)li.querySelector('.text').insertAdjacentHTML('afterend',`<img class="shot" src="${esc(p)}" alt="">`)});shorten(settings.start==='brief');
   draw();
 }
-const word=n=>n===1||n===.5?one:many,portions=n=>count(n)+' '+word(n);
-/* Ein Laib lässt sich halbieren, bei mehreren Portionen geht es in ganzen */
-const step=()=>base>1?1:.5;
+const word=n=>[.25,.5,.75,1].some(x=>Math.abs(n-x)<.001)?one:many;
+/* Portionen: ¼, ½, 1, 1½, 2, danach in ganzen Schritten. Von 0,8 aus geht es auf die nächste Stufe. */
+const LOW=[.25,.5,1,1.5,2],near=1e-6;
+const up=n=>LOW.find(x=>x>n+near)??Math.floor(n+near)+1;
+const down=n=>n>2+near?Math.max(2,Math.ceil(n-near)-1):LOW.findLast(x=>x<n-near)??LOW[0];
 function draw(){
   const n=base*state.factor,same=Math.abs(state.factor-1)<1e-9;
-  $('portion').innerHTML=`<button id="yield" aria-label="${esc(portions(n))}, Anzahl ändern">${count(n)}</button>`;$('per').textContent=word(n);$('less').disabled=n<=step();$('again').hidden=same;
+  $('yield').textContent=count(n);$('per').textContent=word(n);$('less').disabled=n<=LOW[0]+near;$('again').hidden=same;
   [...$('foods').children].forEach((li,i)=>{
     const f=foods[i],done=state.foods.includes(i);
-    li.querySelector('.slot').innerHTML=f.total==null?'':`<button class="amount" id="amount-${i}" aria-label="Menge ${esc(f.name)} ändern, jetzt ${measure(f.total,f,f.upto)}">${measure(f.total,f,f.upto)}</button>`;
+    li.querySelector('.slot').innerHTML=f.total==null?'':f.fixed?`<span class="fixed">${measure(f.total,f,f.upto)}</span>`:`<button class="amount" id="amount-${i}" aria-label="Menge ${esc(f.name)} ändern, jetzt ${measure(f.total,f,f.upto)}">${measure(f.total,f,f.upto)}</button>`;
     li.querySelector('.uses').innerHTML=uses(f);li.classList.toggle('done',done);$('food-'+i).checked=done;
   });
   [...$('steps').children].forEach((li,i)=>{
@@ -169,14 +171,14 @@ const flip=(l,i)=>l.includes(i)?l.filter(x=>x!==i):[...l,i];
 for(const kind of['foods','steps'])$(kind).addEventListener('click',e=>{
   const li=e.target.closest('li[data-i]');if(!li||String(getSelection()))return;
   const i=Number(li.dataset.i);
-  if(e.target.closest('.edit,.ask'))return;
+  if(e.target.closest('.edit'))return;
   if(e.target.closest('.amount'))return editFood(i);
   undo=null;set({[kind]:flip(state[kind],i)});
 });
-$('more').onclick=()=>set({factor:(Math.floor(base*state.factor/step()+1e-6)+1)*step()/base});
-$('less').onclick=()=>set({factor:Math.max(1,Math.ceil(base*state.factor/step()-1e-6)-1)*step()/base});
+$('more').onclick=()=>set({factor:up(base*state.factor)/base});
+$('less').onclick=()=>set({factor:down(base*state.factor)/base});
 $('reset').onclick=()=>set({factor:1});
-$('keep').onclick=()=>change(scaleText(textOf(recipe.id),state.factor),{factor:1},'Als Standard gespeichert');
+$('keep').onclick=()=>change(scaleText(textOf(recipe.id),state.factor),{factor:1},'Als Standard festgelegt');
 $('clear').onclick=()=>{
   if(state.foods.length+state.steps.length){undo={foods:state.foods,steps:state.steps};set({foods:[],steps:[]})}
   else if(undo){const back=undo;undo=null;set(back)}
@@ -273,59 +275,66 @@ function change(text,next,message){
   toast(message,()=>{put(id,before);keepIn(id,was);if(!$('book').hidden&&recipe.id===id)turn(id)});
 }
 
-/* ---------- Eine Zahl dort ändern, wo sie steht ---------- */
+/* ---------- Umrechnen: Man tippt ein, wie viel man von einer Zutat hat, und alles andere geht mit ---------- */
 const number=s=>{const n=Number(String(s).trim().replace(',','.'));return n>0?n:null};
-/* editing: was gerade geändert wird, mit den Zahlen vorher und dem, was beim Übernehmen passiert */
+const typed=box=>{const v=[...box.querySelectorAll('input')].map(x=>number(x.value));return v.every(Boolean)&&v.at(-1)>=v[0]?[v[0],v.at(-1)]:null};
+const field=(value,label,id='')=>`<input${id&&` id="${id}"`} inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="${esc(label)}" value="${value}">`;
+const TICK='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+/* editing: die Zutat, deren Menge gerade ein Feld ist, mit den Zahlen vorher */
 let editing=null,touched=0;
-const TICK='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
-function edit(slot,low,high,unit,names,apply){
+function editFood(i){
   if(editing)stop();
-  const box=(id,label,value)=>`<input id="${id}" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="${label}" value="${value}">`;
-  slot.innerHTML=`<span class="edit">${box('low','Menge',low)}${high===low?'':'–'+box('high','Menge bis',high)}${esc(unit)}</span><span class="dock ask" role="toolbar" aria-label="Wofür die neue Menge gilt"><button id="all"${names[0]?'':' disabled'}>${names[0]||'Ganzes Rezept'}</button><button id="only">${names[1]}</button><button class="main" id="ok" aria-label="Übernehmen">${TICK}</button></span>`;
-  editing={slot,low,high,apply,only:!names[0]};
-  /* Die Auswahl hängt an der Zeile, also ist sie zu sehen, wo das Feld zu sehen ist */
-  slot.lastChild.classList.toggle('under',slot.getBoundingClientRect().top<130);
-  pressed();$('low').focus();$('low').select();
+  const f=foods[i],raw=n=>comma(METRIC.includes(f.unit)?round(scaled(n)):Math.round(scaled(n)*100)/100),low=raw(f.total),high=raw(f.upto),slot=$('foods').children[i].querySelector('.slot');
+  slot.innerHTML=`<span class="edit"><button class="main" id="ok" aria-label="Umrechnen">${TICK}</button>${field(low,'Menge '+f.name,'low')}${high===low?'':'–'+field(high,'Menge bis','high')}${esc(f.unit)}</span>`;
+  editing={f,low,high,box:slot.firstChild};$('low').focus();$('low').select();
 }
-const pressed=()=>{$('all').setAttribute('aria-pressed',!editing.only);$('only').setAttribute('aria-pressed',editing.only)};
-const typed=()=>{const a=number($('low').value),b=$('high')?number($('high').value):a;return a&&b&&b>=a?[a,b]:null};
 function stop(){editing=null;draw()}
 function accept(){
   if(!editing)return;
-  const{low,high,apply,only}=editing,now=typed(),same=$('low').value===low&&(!$('high')||$('high').value===high);
-  if(!now)return;stop();if(!same)apply(now,only);
+  const{f,low,high,box}=editing,now=typed(box);if(!now)return;
+  const lower=$('low').value!==low,upper=$('high')&&$('high').value!==high;stop();
+  if(lower)set({factor:now[0]/f.total});else if(upper)set({factor:now[1]/f.upto});
 }
-const prefer=only=>{editing.only=only;pressed();if(!editing.slot.contains(document.activeElement))$('low').focus({preventScroll:true})};
-$('book').addEventListener('click',e=>{const id=e.target.closest('.ask button')?.id;if(id==='ok')accept();else if(id)prefer(id==='only')});
-/* Tippen auf die Auswahl lässt die Tastatur offen */
-$('book').addEventListener('pointerdown',e=>{if(e.target.closest('.ask'))e.preventDefault()});
-const outside=e=>editing&&!e.target.closest('.edit,.ask');
+$('foods').addEventListener('click',e=>{if(e.target.closest('#ok'))accept()});
+$('foods').addEventListener('input',()=>{if(editing)$('ok').disabled=!typed(editing.box)});
 for(const type of['pointerdown','pointerup'])addEventListener(type,()=>touched=Date.now(),true);
 /* Daneben tippen bricht ab und tut sonst nichts, außer auf eine andere Menge */
-addEventListener('click',e=>{if(!outside(e))return;const i=e.target.closest('.amount')?.closest('li').dataset.i;e.stopPropagation();e.preventDefault();stop();if(i)editFood(Number(i))},true);
-addEventListener('keydown',e=>{if(!editing)return;if(e.key==='Enter'&&e.target.closest('.edit')){e.preventDefault();accept()}if(e.key==='Escape')stop()});
-/* Der Haken über der Tastatur nimmt nur das Feld weg: das heißt fertig */
+addEventListener('click',e=>{if(!editing||e.target.closest('.edit'))return;const i=e.target.closest('.amount')?.closest('li').dataset.i;e.stopPropagation();e.preventDefault();stop();if(i)editFood(Number(i))},true);
+addEventListener('keydown',e=>{if(!editing)return;if(e.key==='Enter'&&e.target.closest('.edit input')){e.preventDefault();accept()}if(e.key==='Escape')stop()});
+/* Hat die Tastatur einen eigenen Haken, nimmt er nur das Feld weg: das heißt fertig */
 addEventListener('focusout',e=>{if(editing&&e.target.closest?.('.edit')&&!e.relatedTarget&&Date.now()-touched>500&&document.hasFocus())accept()});
-$('book').addEventListener('input',()=>{if(editing)$('ok').disabled=!typed()});
 
-function editFood(i){
-  const f=foods[i],raw=n=>comma(METRIC.includes(f.unit)?round(scaled(n,f.fixed)):Math.round(scaled(n,f.fixed)*100)/100),low=raw(f.total),high=raw(f.upto);
-  edit($('foods').children[i].querySelector('.slot'),low,high,f.unit,[f.fixed?'':'Ganzes Rezept','Nur diese Zutat'],([a,b],only)=>{
-    if(!only)return set({factor:comma(a)===low&&high!==low?b/f.upto:a/f.total});
-    const k=f.fixed?1:state.factor;change(changeFood(textOf(recipe.id),f,a/k,b/k,f.unit),{},`${f.name} geändert`);
-  });
-}
-$('portion').onclick=e=>{
-  if(!e.target.closest('#yield'))return;
-  const now=comma(Math.round(base*state.factor*100)/100);
-  edit($('portion'),now,now,'',['Zutaten umrechnen','Nur die Zahl'],([n],only)=>only?change(setMeta(textOf(recipe.id),'servings',Math.round(n/state.factor*1000)/1000),{},`Gilt jetzt für ${portions(n)}`):set({factor:n/base}));
-};
-
-/* ---------- Schreiben ---------- */
+/* ---------- Bearbeiten: Hier rechnet nichts mit. Mengen und Text sind zwei Ansichten desselben Rezepts. ---------- */
 let writing=null,first='';
+/* origin: der Text, auf den sich die Felder beziehen. Jede Eingabe wird neu auf ihn angewendet. */
+let origin='';
+function figures(){
+  origin=$('text').value;const r=parse(origin),[one,many=one]=r.meta.portion.split(/,\s*/),servings=Number(r.meta.servings)||1,{factor=1}=memo(writing,{});let n=0;
+  const line=(name,note,fields,unit,data)=>`<li${data}><span>${esc(name)}${note?` <small>${esc(dash(note))}</small>`:''}</span><span class="fields">${fields}</span><span class="unit">${esc(unit)}</span></li>`;
+  $('figures').innerHTML=`<h1 class="page-title">${esc(r.meta.title||'Ohne Titel')}</h1>`
+    +(Math.abs(factor-1)>1e-9?'<p class="quiet">Hier stehen die gespeicherten Mengen, nicht die umgerechneten.</p>':'')
+    +`<ul class="pile">${line('Rezept ergibt','',field(comma(servings),'Rezept ergibt'),servings===1?one:many,' data-servings')}</ul>`
+    +r.steps.map((s,i)=>{const list=s.parts.filter(p=>p.kind==='food'&&p.amount!=null);return list.length?`<h2>${esc(s.title||'Schritt '+(i+1))}</h2><ul class="pile">${list.map(p=>line(p.name,p.note,field(comma(p.amount),'Menge '+p.name)+(p.upto===p.amount?'':'–'+field(comma(p.upto),'Menge bis')),p.unit,` data-n="${n++}"`)).join('')}</ul>`:''}).join('');
+}
+$('figures').addEventListener('input',()=>{
+  let text=origin,wrong=false;
+  for(const li of $('figures').querySelectorAll('li')){
+    const now=typed(li);li.classList.toggle('wrong',!now);if(!now){wrong=true;continue}
+    if([...li.querySelectorAll('input')].every(x=>x.value===x.defaultValue))continue;
+    text='servings'in li.dataset?setMeta(text,'servings',now[0]):changeUse(text,Number(li.dataset.n),...now);
+  }
+  $('text').value=text;inspect();if(wrong)$('store').disabled=true;
+});
+$('figures').addEventListener('focusin',e=>{if(e.target.select)e.target.select()});
+$('figures').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const all=[...$('figures').querySelectorAll('input')],next=all[all.indexOf(e.target)+1];e.preventDefault();if(next)next.focus();else e.target.blur()});
+function present(mode){
+  $('write').dataset.mode=mode;$('toFigures').setAttribute('aria-pressed',mode==='figures');$('toText').setAttribute('aria-pressed',mode==='text');
+  if(mode==='figures'){figures();$('figures').scrollTop=0}else{inspect();$('text').scrollTop=0}
+}
+$('toFigures').onclick=()=>present('figures');$('toText').onclick=()=>present('text');
 function startNew(text){keepIn('draft',text);if(location.hash==='#neu')compose(null);else location.hash='neu'}
 function compose(id){
-  writing=id;first=id?textOf(id):memo('draft','')||blank('');$('text').value=first;inspect();$('copy').hidden=$('drop').hidden=!id;$('text').scrollTop=0;
+  writing=id;first=id?textOf(id):memo('draft','')||blank('');$('text').value=first;$('tasks').hidden=!id;inspect();present(id?'figures':'text');
   if(!id){const at=first.indexOf('title: ')+7;if(at>6&&first[at]==='\n'){$('text').focus();$('text').setSelectionRange(at,at)}}
 }
 function inspect(){
@@ -341,19 +350,19 @@ $('text').onpointerdown=e=>tapped=e.clientY;
 $('text').onfocus=()=>requestAnimationFrame(()=>{const t=$('text'),over=tapped-t.getBoundingClientRect().bottom+60;if(over>0)t.scrollTop+=over});
 $('text').oninput=()=>{if(!writing)keepIn('draft',$('text').value);inspect()};
 $('cancel').onclick=()=>{
-  const id=writing,text=$('text').value,changed=text!==first;
+  const id=writing,text=$('text').value,changed=text!==first,mode=$('write').dataset.mode;
   if(!id){if(!changed)keepIn('draft',null);go('',true);if(changed)toast('Entwurf behalten, + öffnet ihn wieder');return}
-  go(id,true);if(changed)toast('Änderungen verworfen',()=>{go('bearbeiten-'+id);setTimeout(()=>{$('text').value=text;inspect()})});
+  go(id,true);if(changed)toast('Änderungen verworfen',()=>{go('bearbeiten-'+id);setTimeout(()=>{$('text').value=text;inspect();present(mode)})});
 };
 $('store').onclick=()=>{
   const text=$('text').value.trim()+'\n';
   if(!writing){const id=slug(parse(text).meta.title);put(id,text);keepIn('draft',null);go(id,true);return toast('Rezept gespeichert')}
-  const id=writing,before=textOf(id),was=memo(id,{});put(id,text);
-  if(parse(before).steps.length!==parse(text).steps.length||gather(parse(before).steps).foods.length!==gather(parse(text).steps).foods.length)keepIn(id,{...was,foods:[],steps:[]});
-  go(id,true);if(text!==before)toast('Gespeichert',()=>{put(id,before);keepIn(id,was);if(!$('book').hidden&&recipe.id===id)turn(id)});
+  const id=writing,old=textOf(id),was=memo(id,{});put(id,text);
+  if(parse(old).steps.length!==parse(text).steps.length||gather(parse(old).steps).foods.length!==gather(parse(text).steps).foods.length)keepIn(id,{...was,foods:[],steps:[]});
+  go(id,true);if(text!==old)toast('Gespeichert',()=>{put(id,old);keepIn(id,was);if(!$('book').hidden&&recipe.id===id)turn(id)});
 };
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('text').value);toast('Rezepttext kopiert')}catch{toast('Kopieren wurde nicht erlaubt')}};
-$('drop').onclick=()=>{const id=writing,before=textOf(id),title=parse(before).meta.title;put(id,null);go('',true);toast(`${title} gelöscht`,()=>{put(id,before);if(!$('list').hidden)list()},30000)};
+$('drop').onclick=()=>{const id=writing,old=textOf(id),title=parse(old).meta.title;put(id,null);go('',true);toast(`${title} gelöscht`,()=>{put(id,old);if(!$('list').hidden)list()},30000)};
 /* Sonderzeichen sind auf der Handytastatur mühsam: Wörter markieren, Knopf tippen */
 $('keys').onpointerdown=e=>e.preventDefault();
 $('keys').onclick=e=>{

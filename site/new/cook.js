@@ -86,16 +86,11 @@ function scaleText(src,factor){
   const servings=Number(parse(src).meta.servings)||1;
   return setMeta(rewrite(src,q=>q.fixed?null:written(neat(q.amount*factor,q.unit),neat(q.upto*factor,q.unit),q.unit)),'servings',Math.round(servings*factor*100)/100);
 }
-/* Eine Zutat ändern; steht sie in mehreren Schritten, wird anteilig verteilt und die Summe stimmt genau */
-function changeFood(src,food,low,high,unit){
-  let left=food.uses.filter(u=>u.amount!=null).length,lowLeft=low,highLeft=high;
-  const tidy=n=>Math.round(n*1000)/1000;
-  return rewrite(src,q=>{
-    if(keyOf(q)!==food.key)return null;
-    const last=--left===0,a=last?tidy(lowLeft):neat(low*q.amount/food.total,unit),b=last?tidy(highLeft):neat(high*q.upto/food.upto,unit);
-    lowLeft-=a;highLeft-=b;
-    return written(a,b,unit,q.fixed);
-  });
+/* Eine einzige Stelle ändern: die n-te Zutat mit Menge, gezählt wie beim Lesen. Was in Kommentaren steht, zählt nicht mit. */
+const measured=r=>r.steps.flatMap(s=>s.parts).filter(p=>p.kind==='food'&&p.amount!=null);
+function changeUse(src,n,low,high){
+  const uses=measured(parse(src));let at=0;
+  return rewrite(src,q=>uses[at]&&keyOf(uses[at])===keyOf(q)&&Object.is(uses[at].amount,q.amount)&&at++===n?written(low,high,q.unit,q.fixed):null);
 }
 
 /* Was beim Schreiben auffallen sollte */
@@ -114,4 +109,4 @@ function check(src){
   });
   return found;
 }
-if(typeof module!=='undefined')module.exports={parse,gather,check,rewrite,scaleText,changeFood,setMeta,convert,show,neat};
+if(typeof module!=='undefined')module.exports={parse,gather,check,rewrite,scaleText,changeUse,setMeta,convert,show,neat};
