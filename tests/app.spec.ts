@@ -410,6 +410,23 @@ test('everybody decides how a recipe looks', async ({ page }) => {
 	await expect(sample).toContainText('50 g sourdough (ripe) and 285 g water (about 50 °C) in a bowl');
 });
 
+test.describe('without a copy on the device', () => {
+	test.use({ serviceWorkers: 'block' });
+
+	test('a recipe stays on the screen when the connection drops', async ({ page, context }) => {
+		await signIn(page, '/recipe/Erdkruste');
+		const step = page.getByRole('checkbox', { name: /Vorteig ansetzen/ });
+		await step.check();
+		await context.setOffline(true);
+		await expect(page.getByText('No connection')).toBeVisible();
+		await expect(step).toBeChecked();
+
+		await context.setOffline(false);
+		await expect(page.getByText('No connection')).toBeHidden();
+		await expect(step).toBeChecked();
+	});
+});
+
 test('two people change the same recipe', async ({ page }) => {
 	await signIn(page, '/recipe/Kartoffelsuppe/edit');
 	await press(page, /^Text$/);
