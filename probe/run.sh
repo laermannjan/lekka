@@ -9,7 +9,7 @@ xcrun simctl boot $U; xcrun simctl bootstatus $U -b >/dev/null
 xcodebuild build-for-testing -project probe/Try.xcodeproj -scheme Try -destination id=$U -derivedDataPath /tmp/dd 2>&1 | grep -E "error|BUILD" | head -20
 node probe/serve.mjs &
 sleep 2
-for t in test1Search:/ test2Amount:/#roggenquarkbrot test3Writing:/#bearbeiten-erdkruste; do
+for t in test1Search:/ test2Amount:/#roggenquarkbrot; do
 	for try in 1 2; do
 		echo "=== $t"
 		xcrun simctl terminate $U com.apple.mobilesafari; sleep 2

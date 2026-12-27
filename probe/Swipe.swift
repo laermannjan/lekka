@@ -22,7 +22,7 @@ final class Swipe: XCTestCase {
 	func field(_ label: String) -> XCUIElement { safari.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch }
 
 	/* Safari shows a tip on its first start. A tap on the heading takes it away. */
-	func quiet() { at(0.3, 0.115).tap(); sleep(2) }
+	func quiet() { at(0.915, 0.707).tap(); sleep(2) }
 	func press(_ label: String) {
 		let b = safari.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
 		if b.waitForExistence(timeout: 8) { b.tap() } else { say("NOT FOUND: \(label)") }
@@ -37,8 +37,8 @@ final class Swipe: XCTestCase {
 	}
 
 	func test2Amount() {
-		start(); at(0.6, 0.23).tap(); sleep(2); shot("5-recipe")
-		say("tap an amount"); tap("Menge Salz"); shot("6-amount")
+		start(); sleep(2); shot("5-recipe")
+		say("tap an amount"); tap("Menge Sonnenblumenkerne"); sleep(1); shot("6-amount")
 		say("choose Nur diese Zutat"); press("Nur diese Zutat"); shot("7-only")
 		say("type 20 and OK"); safari.typeText("20"); sleep(1); tap("Übernehmen"); shot("8-done")
 		say("scroll down"); swipe(0.7, 0.2); shot("9-scrolled")

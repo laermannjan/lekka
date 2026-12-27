@@ -312,8 +312,14 @@ $('portion').onclick=e=>{
   edit($('portion'),now,now,'',['Zutaten umrechnen','Nur die Zahl'],([n],only)=>only?change(setMeta(textOf(recipe.id),'servings',Math.round(n/state.factor*1000)/1000),{},`Gilt jetzt für ${portions(n)}`):set({factor:n/base}));
 };
 
-/* Die Tastatur verdeckt den unteren Teil: die Leiste rückt darüber */
-const seen=self.visualViewport,lift=()=>document.documentElement.style.setProperty('--covered',Math.max(0,innerHeight-seen.height-seen.offsetTop)+'px');
+/* Die Tastatur verdeckt den unteren Teil: die Leiste rückt darüber, und die Zeile, die man ändert, kommt darüber in Sicht */
+const seen=self.visualViewport;
+function lift(){
+  document.documentElement.style.setProperty('--covered',Math.max(0,innerHeight-seen.height-seen.offsetTop)+'px');
+  if(!editing)return;
+  const hidden=editing.slot.getBoundingClientRect().bottom-$('decide').getBoundingClientRect().top+20;
+  if(hidden>0)scrollBy(0,hidden);
+}
 seen.addEventListener('resize',lift);seen.addEventListener('scroll',lift);
 
 /* ---------- Schreiben ---------- */
