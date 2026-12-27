@@ -12,35 +12,35 @@ final class Swipe: XCTestCase {
 	func at(_ x: Double, _ y: Double) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
 	func swipe(_ from: Double, _ to: Double) { at(0.5, from).press(forDuration: 0.02, thenDragTo: at(0.5, to), withVelocity: .fast, thenHoldForDuration: 0); usleep(1_200_000) }
 	func press(_ label: String) {
-		let b = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+		let b = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
 		if b.waitForExistence(timeout: 8) { b.tap() } else { say("NOT FOUND: \(label)") }
 		sleep(2)
 	}
-	func type(_ text: String) { if app.keyboards.firstMatch.waitForExistence(timeout: 3) { app.typeText(text); sleep(2) } else { say("NO KEYBOARD") } }
-	func bounce(_ n: String) {
-		say("\(n): pull at the top"); swipe(0.35, 0.8); swipe(0.35, 0.8); shot("\(n)-top")
-		say("\(n): push at the end"); for _ in 1...5 { swipe(0.75, 0.2) }; shot("\(n)-end")
-		say("\(n): back up"); for _ in 1...6 { swipe(0.3, 0.85) }; shot("\(n)-up")
+	func type(_ text: String) { if app.buttons["Continue"].exists { app.buttons["Continue"].tap(); sleep(2) }; if app.keyboards.firstMatch.waitForExistence(timeout: 3) { app.typeText(text); sleep(2) } else { say("NO KEYBOARD") } }
+	/* Pull beyond the edge and hold: pictures are taken from outside meanwhile */
+	func edges() {
+		say("pull at the top and hold"); at(0.5, 0.3).press(forDuration: 0.05, thenDragTo: at(0.5, 0.75), withVelocity: .default, thenHoldForDuration: 2); sleep(2)
+		say("to the end"); for _ in 1...7 { swipe(0.75, 0.2) }
+		say("push at the end and hold"); at(0.5, 0.75).press(forDuration: 0.05, thenDragTo: at(0.5, 0.25), withVelocity: .default, thenHoldForDuration: 2); sleep(2)
+		say("back up"); for _ in 1...8 { swipe(0.3, 0.85) }
 	}
-
-	func walk() {
-		shot("0")
-		bounce("a-list")
-		say("search"); at(0.4, name_ == "safari" ? 0.843 : 0.925).tap(); sleep(4); shot("b-search"); type("sal"); shot("b-typed")
-		say("swipe the hits"); swipe(0.45, 0.2); shot("b-swiped")
-		say("close the keyboard"); swipe(0.2, 0.45); press("Roggenquarkbrot"); sleep(2); shot("c-recipe")
-		bounce("c-recipe")
-		say("an amount further down"); press("Menge Sonnenblumenkerne"); sleep(2); shot("d-amount"); type("200"); shot("d-typed")
-		say("OK"); press("Übernehmen"); shot("d-done")
-		bounce("d-after")
-		say("write"); press("Bearbeiten"); shot("e-write")
-		say("tap into the text, low"); at(0.4, 0.68).tap(); sleep(4); shot("e-focus"); type(" NEU"); shot("e-typed")
-		say("insert"); press("Zutat"); shot("e-inserted")
-		say("done")
+	func recipe() {
+		shot("1"); say("an amount further down"); press("Menge Sonnenblumenkerne"); shot("2-amount"); type("200"); shot("3-typed")
+		say("Nur diese Zutat"); press("Nur diese Zutat"); shot("4-only"); say("OK"); press("Übernehmen"); shot("5-done"); swipe(0.7, 0.3); shot("6-after")
 	}
+	func write() {
+		shot("1"); say("tap into the text, low"); at(0.4, 0.68).tap(); sleep(4); if app.buttons["Continue"].exists { app.buttons["Continue"].tap(); sleep(2) }; shot("2-focus"); type(" NEU"); shot("3-typed")
+		say("insert"); press("Zutat"); shot("4-inserted"); type("Mehl"); shot("5-typed")
+	}
+	func framed(_ v: String, _ hash: String) { continueAfterFailure = true; name_ = "\(v)-\(hash.isEmpty ? "list" : String(hash.prefix(5)))"; app.launchEnvironment["URL"] = "http://localhost:5010/frame/\(v)?\(hash)"; app.launch(); sleep(15) }
+	func inSafari(_ n: String) { continueAfterFailure = true; name_ = n; app = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari"); app.activate(); sleep(8); at(0.915, 0.707).tap(); sleep(2) }
 
-	func framed(_ v: String) { continueAfterFailure = true; name_ = v; app.launchEnvironment["URL"] = "http://localhost:5010/frame/\(v)"; app.launch(); sleep(12); walk() }
-	func test1New() { framed("new") }
-	func test2Old() { framed("old") }
-	func test3Safari() { continueAfterFailure = true; name_ = "safari"; app = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari"); app.activate(); sleep(8); at(0.915, 0.707).tap(); sleep(2); walk() }
+	func test0Warm() { framed("new", ""); sleep(20); shot("warm") }
+	func test1Recipe() { framed("new", "roggenquarkbrot"); recipe() }
+	func test2Write() { framed("new", "bearbeiten-erdkruste"); write() }
+	func test3Search() { framed("new", ""); say("search"); at(0.4, 0.925).tap(); sleep(4); shot("2-search"); type("sal"); shot("3-typed") }
+	func test4EdgesNew() { framed("new", "roggenquarkbrot"); edges() }
+	func test5EdgesOld() { framed("old", "roggenquarkbrot"); edges() }
+	func test6SafariRecipe() { inSafari("safari-recipe"); recipe() }
+	func test7SafariWrite() { inSafari("safari-write"); write() }
 }
