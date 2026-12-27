@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { readAmount, readNumber, showNumber, type Amount } from './amount.ts';
+	import { raise, touch } from './keyboard.ts';
 	import { t } from './language.ts';
 	import { mentions, read } from './recipe.ts';
 	import { changeAmounts, changeServings } from './write.ts';
@@ -50,19 +51,13 @@
 	let list: HTMLElement;
 	/** Whether a keyboard covers the lower half of the screen */
 	let typing = $state(false);
-	const touch = matchMedia('(pointer: coarse)');
 
-	/**
-	 * An iPhone moves the whole page until it sees the field, and decides how far when the field gets the
-	 * focus. So the field goes to the upper half before that. Then nothing has to move, and saving stays in
-	 * reach.
-	 */
 	function reach(field: HTMLElement) {
 		if (!touch.matches) return;
 		// Not by way of `typing`, because the list has to have its new height at once
 		list.classList.add('typing');
 		typing = true;
-		list.scrollTop += field.getBoundingClientRect().top - innerHeight / 4;
+		raise(field, list);
 	}
 	function tap({ target }: MouseEvent) {
 		const field = (target as Element).closest('label')?.control;

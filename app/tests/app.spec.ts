@@ -167,7 +167,7 @@ test('changing single amounts of a recipe, while nothing else follows', async ({
 	await press(page, 'Amounts');
 	await expect(field(page, 'Salz').nth(1)).toHaveValue('9');
 	await press(page, 'Save');
-	await expect(page.getByText('Saved')).toBeVisible();
+	await expect(page.getByText(/^Saved/)).toBeVisible();
 	expect(load('Roggenquarkbrot')).toBe(changed);
 	await press(page, 'Undo');
 	await expect.poll(() => load('Roggenquarkbrot')).toBe(original);
@@ -183,8 +183,18 @@ test('a keyboard on the screen covers neither the field nor the button to save',
 		await page.touchscreen.tap(x, y);
 	};
 	const half = page.viewportSize()!.height / 2;
+	await signIn(page, '/recipe/Roggenquarkbrot');
+	const last = page.getByRole('button', { name: /Honig, 1/ });
+	const before = await middle(last);
+	expect(before.y).toBeGreaterThan(half);
+	await tap(last);
+	await expect(field(page, 'Amount')).toBeFocused();
+	expect((await middle(field(page, 'Amount'))).y).toBeLessThan(half);
+	await field(page, 'Amount').press('Escape');
+	expect(await middle(last)).toEqual(before);
+
 	const save = page.getByRole('button', { name: 'Save' });
-	await signIn(page, '/recipe/Roggenquarkbrot/edit');
+	await follow(page, 'Edit');
 	const top = await middle(save);
 
 	// The first one is in the lower half at first, and the next ones only come into sight on the way
