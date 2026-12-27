@@ -184,14 +184,14 @@ test('a keyboard on the screen covers neither the field nor the button to save',
 	};
 	const half = page.viewportSize()!.height / 2;
 	await signIn(page, '/recipe/Roggenquarkbrot');
-	const last = page.getByRole('button', { name: /Honig, 1/ });
-	const before = await middle(last);
+	const low = page.getByRole('button', { name: /Salz, 12/ });
+	const before = await middle(low);
 	expect(before.y).toBeGreaterThan(half);
-	await tap(last);
+	await tap(low);
 	await expect(field(page, 'Amount')).toBeFocused();
 	expect((await middle(field(page, 'Amount'))).y).toBeLessThan(half);
 	await field(page, 'Amount').press('Escape');
-	expect(await middle(last)).toEqual(before);
+	expect(await middle(low)).toEqual(before);
 
 	const save = page.getByRole('button', { name: 'Save' });
 	await follow(page, 'Edit');
