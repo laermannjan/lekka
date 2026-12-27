@@ -9,7 +9,7 @@
 	import Roll from '#lib/Roll.svelte';
 	import {
 		ACCENTS,
-		KINDS,
+		HUES,
 		OTHERS,
 		PALETTES,
 		settings,
@@ -17,7 +17,6 @@
 		type Settings
 	} from '#lib/settings.svelte.ts';
 	import Step from '#lib/Step.svelte';
-	import Swatches from '#lib/Swatches.svelte';
 	import Switch from '#lib/Switch.svelte';
 
 	let { data } = $props();
@@ -38,9 +37,20 @@
 		heat: '50\u00a0°C'
 	};
 
-	const kinds = Object.keys(KINDS) as Kind[];
+	const hues = Object.keys(HUES);
 	const palettes = Object.keys(PALETTES) as Settings['palette'][];
-	const COLORFUL = ['red', 'yellow', 'green', 'teal', 'blue', 'violet'];
+	const accents = Object.keys(ACCENTS) as Settings['accent'][];
+
+	let kind = $state<Kind>('food');
+	/** What stands out in the sample. An amount that looks like its food is part of that. */
+	const about = $derived(kind === 'amount' && settings.current.joined ? 'food' : kind);
+	/** A tap on a word in the sample leads to what can be changed about it. Beside the words, it ticks the step. */
+	function point(event: MouseEvent) {
+		const word = (event.target as Element).closest<HTMLElement>('[data-kind]');
+		if (!word) return;
+		event.preventDefault();
+		kind = word.dataset.kind as Kind;
+	}
 
 	/** What the sample shows: the short version, or a finished step. It switches to where a change can be seen. */
 	let brief = $state(false);
@@ -71,9 +81,27 @@
 		<h1>{t('Settings')}</h1>
 
 		<div class="sample">
-			<div inert><Step step={sample} {brief} {done} /></div>
-			<button class="small" onclick={() => (brief = !brief)}>{brief ? t('Full text') : t('In short')}</button>
+			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (the choice below does the same) -->
+			<div role="group" aria-label={t('Preview')} data-about={about} onclick={point}>
+				<Step step={sample} {brief} bind:done />
+			</div>
+			<p class="quiet">
+				{t('Tap a word')}
+				<button class="small" onclick={() => (brief = !brief)}>
+					{brief ? t('Full text') : t('In short')}
+				</button>
+			</p>
 		</div>
+
+		<Look
+			bind:kind
+			{examples}
+			food={{ ...water, state: '' }}
+			onchange={(inBrief) => {
+				brief = inBrief;
+				done = false;
+			}}
+		/>
 
 		<fieldset>
 			<legend class="quiet">{t('Colour palette')}</legend>
@@ -87,9 +115,9 @@
 							onchange={() => settings.change({ palette })}
 						/>
 						<span>{t(PALETTES[palette])}</span>
-						<span class="dots" data-palette={palette}>
-							{#each COLORFUL as color}
-								<i style:color="var(--{color})" style:background="var(--{color}-box)"></i>
+						<span class="hues" data-palette={palette} aria-hidden="true">
+							{#each hues as hue}
+								<b style:color="var(--{hue})" style:background="var(--{hue}-box)">a</b>
 							{/each}
 						</span>
 						<span class="chosen"><Icon name="tick" /></span>
@@ -97,29 +125,22 @@
 				{/each}
 			</div>
 		</fieldset>
-		<Swatches
-			title={t('Accent colour')}
-			colors={ACCENTS}
-			chosen={settings.current.accent}
-			onchoose={(accent) => settings.change({ accent })}
-		/>
 
-		<section>
-			<h2 class="quiet">{t('One by one')}</h2>
-			<div class="pile">
-				{#each kinds as kind}
-					<Look
-						{kind}
-						example={examples[kind]}
-						food={{ ...water, state: '' }}
-						onchange={(inBrief) => {
-							brief = inBrief;
-							done = false;
-						}}
+		<fieldset>
+			<legend class="quiet">{t('Accent colour')}: {t(ACCENTS[settings.current.accent])}</legend>
+			<div class="accents">
+				{#each accents as accent}
+					<input
+						type="radio"
+						name="accent"
+						data-accent={accent}
+						aria-label={t(ACCENTS[accent])}
+						checked={accent === settings.current.accent}
+						onchange={() => settings.change({ accent })}
 					/>
 				{/each}
 			</div>
-		</section>
+		</fieldset>
 
 		<div class="pile strike">
 			<Switch
@@ -180,22 +201,36 @@
 		background: var(--field);
 		box-shadow: 0 0 0 8px var(--bg);
 	}
+	.sample p {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+	}
 	.sample button {
-		display: block;
-		margin-left: auto;
 		background: var(--group);
+		color: var(--ink);
+	}
+	.sample :global(.mark) {
+		cursor: pointer;
+	}
+	[data-about='food'] :global([data-kind='food']),
+	[data-about='amount'] :global([data-kind='amount']),
+	[data-about='note'] :global([data-kind='note']),
+	[data-about='tool'] :global([data-kind='tool']),
+	[data-about='time'] :global([data-kind='time']),
+	[data-about='heat'] :global([data-kind='heat']) {
+		border-radius: 7px;
+		outline: 1.5px dashed color-mix(in srgb, var(--accent) 60%, transparent);
+		outline-offset: 1px;
 	}
 	fieldset {
 		margin: 0;
 		padding: 0;
 		border: 0;
 	}
-	legend,
-	h2 {
+	legend {
 		margin-bottom: 8px;
 		padding: 0;
-		font-size: 15px;
-		font-weight: 400;
 	}
 	label {
 		position: relative;
@@ -217,23 +252,46 @@
 	label input + span {
 		flex: 1;
 	}
-	.dots {
+	.hues {
 		display: flex;
-		gap: 5px;
+		gap: 3px;
 	}
-	i {
+	b {
 		display: grid;
 		place-content: center;
-		width: 22px;
-		height: 22px;
-		border-radius: 50%;
+		width: 23px;
+		height: 23px;
+		border-radius: 7px;
+		font-size: 14px;
+		font-weight: 600;
+		line-height: 1;
 	}
-	i::after {
-		content: '';
-		width: 10px;
-		height: 10px;
+	/* On small phones, the name of the palette needs the room */
+	@media (max-width: 379px) {
+		b {
+			width: 16px;
+			height: 22px;
+			border-radius: 5px;
+			font-size: 12px;
+		}
+	}
+	.accents {
+		display: flex;
+		justify-content: space-between;
+		max-width: 420px;
+	}
+	.accents input {
+		width: min(30px, 8vw);
+		aspect-ratio: 1;
+		margin: 0;
 		border-radius: 50%;
-		background: currentcolor;
+		background: var(--tint);
+		appearance: none;
+		cursor: pointer;
+	}
+	.accents input:checked {
+		outline: 2px solid var(--ink);
+		outline-offset: 3px;
 	}
 	.chosen {
 		color: var(--accent);

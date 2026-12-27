@@ -179,7 +179,7 @@
 		box-shadow: 0 0 0 2px var(--accent);
 	}
 	.wrong input {
-		box-shadow: 0 0 0 2px var(--red);
+		box-shadow: 0 0 0 2px var(--warn);
 	}
 
 	@media (pointer: coarse) {

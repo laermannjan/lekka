@@ -275,7 +275,7 @@ input[type='checkbox']:checked::after {
 	.dock > :is(button, a) {
 		padding: 0 9px;
 	}
-	.dock > :has(svg):not(label) {
+	.dock > :has(svg):not(label, .main) {
 		width: 38px;
 	}
 }
