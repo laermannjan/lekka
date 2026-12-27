@@ -183,8 +183,18 @@ test('a keyboard on the screen covers neither the field nor the button to save',
 		await page.touchscreen.tap(x, y);
 	};
 	const half = page.viewportSize()!.height / 2;
+	await signIn(page, '/recipe/Roggenquarkbrot');
+	const last = page.getByRole('button', { name: /Honig, 1/ });
+	const before = await middle(last);
+	expect(before.y).toBeGreaterThan(half);
+	await tap(last);
+	await expect(field(page, 'Amount')).toBeFocused();
+	expect((await middle(field(page, 'Amount'))).y).toBeLessThan(half);
+	await field(page, 'Amount').press('Escape');
+	expect(await middle(last)).toEqual(before);
+
 	const save = page.getByRole('button', { name: 'Save' });
-	await signIn(page, '/recipe/Roggenquarkbrot/edit');
+	await follow(page, 'Edit');
 	const top = await middle(save);
 
 	// The first one is in the lower half at first, and the next ones only come into sight on the way

@@ -2,6 +2,7 @@
 	import { flushSync } from 'svelte';
 	import { readAmount, readNumber, show, showNumber, tidy } from './amount.ts';
 	import Icon from './Icon.svelte';
+	import { raise, touch } from './keyboard.ts';
 	import { t } from './language.ts';
 	import type { Food, MeasuredFood, Step } from './recipe.ts';
 	import Words from './Words.svelte';
@@ -22,19 +23,28 @@
 	/** The amount that is a field at the moment, two for a range */
 	let editing = $state<{ food: Food; before: string[]; typed: string[] } | null>(null);
 	let list: HTMLElement;
+	let scrollBack = () => {};
 
 	function edit(food: MeasuredFood) {
 		const { low, high } = tidy(food.total);
 		const before = (low === high ? [low] : [low, high]).map(showNumber);
 		// A phone only opens its keyboard for a field that is there before the tap is over
 		flushSync(() => (editing = { food, before, typed: [...before] }));
-		list.querySelector<HTMLInputElement>('.edit input')!.focus();
+		const field = list.querySelector<HTMLInputElement>('.edit input')!;
+		const covered = touch.matches && field.getBoundingClientRect().top > innerHeight * 0.4;
+		scrollBack = covered ? raise(field, list.closest('.roll')!) : () => {};
+		field.focus({ preventScroll: true });
+	}
+
+	function close() {
+		editing = null;
+		scrollBack();
 	}
 
 	function accept() {
 		if (!editing || !readAmount(editing.typed, '')) return;
 		const { food, before, typed } = editing;
-		editing = null;
+		close();
 		// Whoever changes only the upper end of a range means that one
 		const end = typed.findIndex((text, index) => text !== before[index]);
 		if (end >= 0) onscale(food, readNumber(typed[end])!, end ? 'high' : 'low');
@@ -46,25 +56,25 @@
 		if (!editing || target.closest('.edit')) return;
 		event.stopPropagation();
 		event.preventDefault();
-		editing = null;
+		close();
 		const other = foods.find(({ key }) => key === target.closest<HTMLElement>('[data-food]')?.dataset.food);
 		if (other && measured(other)) edit(other);
 	}
 
 	function press(event: KeyboardEvent) {
-		if (event.key === 'Escape') editing = null;
+		if (event.key === 'Escape') close();
 		if (event.key === 'Enter' && event.target instanceof HTMLInputElement) accept();
 	}
 
 	/** Some keyboards have a check mark of their own. It takes the focus away without a tap on the page. */
 	let touched = 0;
-	const touch = () => (touched = Date.now());
+	const tapped = () => (touched = Date.now());
 	function finish({ relatedTarget }: FocusEvent) {
 		if (!relatedTarget && Date.now() - touched > 500 && document.hasFocus()) accept();
 	}
 </script>
 
-<svelte:window onclickcapture={leave} onpointerdowncapture={touch} onpointerupcapture={touch} />
+<svelte:window onclickcapture={leave} onpointerdowncapture={tapped} onpointerupcapture={tapped} />
 
 <ul bind:this={list} aria-label={t('Ingredients')}>
 	{#each foods as food (food.key)}
