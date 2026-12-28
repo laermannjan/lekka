@@ -1,5 +1,6 @@
 import {
 	CooklangParser,
+	Parser,
 	type CooklangRecipe,
 	type Item,
 	type Number as Numeral,
@@ -10,8 +11,8 @@ import { t } from './language.ts';
 
 /** A .cook file as the screens show it. */
 export interface Recipe {
-	/** False if the text is so broken that nothing could be read from it */
-	readable: boolean;
+	/** Where the text cannot be read. Everything else is empty then. */
+	broken: Broken | null;
 	title: string;
 	servings: number;
 	/** True if the text does not say how much it makes. It then counts as one. */
@@ -30,6 +31,13 @@ export interface Recipe {
 	/** Everything to buy: a food that several steps use is one entry */
 	foods: Food[];
 	tools: string[];
+}
+
+export interface Broken {
+	/** The sentence with the mistake, empty if nobody knows */
+	words: string;
+	/** What the parser says about it: "Invalid timer: missing quantity" */
+	cause: string;
 }
 
 export interface Step {
@@ -78,10 +86,11 @@ export const SERVINGS = ['servings', 'serves', 'yield'];
 const parser = new CooklangParser();
 // Otherwise 1140 g of flour in one step become 1.14 kg and are no longer added to the 950 g of another
 parser.units = false;
+const checker = new Parser();
 
 export function read(text: string, factor = 1): Recipe {
 	const recipe: Recipe = {
-		readable: true,
+		broken: null,
 		title: '',
 		servings: factor,
 		uncounted: true,
@@ -97,17 +106,34 @@ export function read(text: string, factor = 1): Recipe {
 		tools: []
 	};
 	try {
+		recipe.broken = findBroken(text);
+		if (recipe.broken) return recipe;
 		// The head comes from the text as written, because the parser would round the servings
 		const [written] = parser.parse(text);
 		readHead(recipe, written, factor);
 		readSteps(recipe, factor === 1 ? written : parser.parse(text, factor)[0]);
 	} catch {
-		// Some half-written text, such as "@{2}", crashes the parser. The next text works again.
-		recipe.readable = false;
+		recipe.broken = { words: '', cause: '' };
 	}
 	recipe.foods = gather(recipe.steps);
 	recipe.tools = [...new Set(mentions(recipe.steps, 'tool').map(({ name }) => name))];
 	return recipe;
+}
+
+/** What the parser says about a text it cannot read: the cause, and the number of the line */
+const ERROR = /Error:<\/span> (.*)\n[^]*?^\s*(\d+) │/m;
+const complaint = (text: string) => checker.parse_ast(text, true).error.match(ERROR);
+
+/**
+ * Reading a text with a mistake, such as "@{2}" or "~10 min", crashes the parser, and after some hundred
+ * times it reads nothing any more. So this asks for the mistakes before, which does no harm.
+ */
+function findBroken(text: string): Broken | null {
+	const [, cause, number] = complaint(text) ?? [];
+	if (!cause) return null;
+	const line = text.split('\n')[Number(number) - 1].trim();
+	const sentences = line.split(/(?<=[.!?]) /);
+	return { words: sentences.find(complaint) ?? line, cause };
 }
 
 /**

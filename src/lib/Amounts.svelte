@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import { readAmount, readNumber, showNumber, type Amount } from './amount.ts';
 	import { raise, touch } from './keyboard.ts';
 	import { t } from './language.ts';
@@ -12,10 +13,12 @@
 		text: string;
 		/** Whether the recipe is shown at another size than it is written for */
 		scaled: boolean;
-		/** Called with the changed text, or with null as long as a field holds no number */
-		onchange: (text: string | null) => void;
+		/** Whether a field holds no number at the moment. The text then keeps the one it had. */
+		wrong: boolean;
+		onchange: (text: string) => void;
 	}
-	let { title, text, scaled, onchange }: Props = $props();
+	let { title, text, scaled, wrong = $bindable(), onchange }: Props = $props();
+	onDestroy(() => (wrong = false));
 
 	// svelte-ignore state_referenced_locally
 	const written = text;
@@ -43,9 +46,12 @@
 			return readAmount(typed[index], amount.unit);
 		});
 		const count = readNumber(makes[0]);
-		if (!count || amounts.includes(null)) return onchange(null);
-		const changed = changeAmounts(written, amounts as (Amount | undefined)[]);
-		onchange(count === servings ? changed : changeServings(changed, count));
+		wrong = !count || amounts.includes(null);
+		const changed = changeAmounts(
+			written,
+			amounts.map((amount) => amount ?? undefined)
+		);
+		onchange(!count || count === servings ? changed : changeServings(changed, count));
 	}
 
 	let list: HTMLElement;

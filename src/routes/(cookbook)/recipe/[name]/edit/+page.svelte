@@ -6,4 +6,6 @@
 
 <svelte:head><title>{data.entry?.title ?? data.name}</title></svelte:head>
 
-<Editor name={data.name} recipe={data.entry} />
+{#key data.name}
+	<Editor name={data.name} recipe={data.entry} />
+{/key}

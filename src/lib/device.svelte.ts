@@ -3,13 +3,20 @@ import type { Stored } from './api.ts';
 /** Something this device remembers between visits. It never leaves the device. */
 export class Remembered<T> {
 	readonly #key: string;
+	readonly #fallback: T;
 	#value: T = $state.raw()!;
 
 	/** After `lifetime` milliseconds without a new value, it is back to the fallback. */
 	constructor(key: string, fallback: T, lifetime = Infinity) {
 		this.#key = key;
-		const kept = stored(key);
-		this.#value = kept && Date.now() - kept.since < lifetime ? kept.value : fallback;
+		this.#fallback = fallback;
+		this.recall(lifetime);
+	}
+
+	/** Takes what the device has kept, no matter who wrote it. */
+	recall(lifetime = Infinity) {
+		const kept = stored(this.#key);
+		this.#value = kept && Date.now() - kept.since < lifetime ? kept.value : this.#fallback;
 	}
 
 	get current(): T {
@@ -68,6 +75,15 @@ export interface Draft {
 	base: Stored | null;
 }
 
+const drafts = new Map<string, Remembered<Draft | null>>();
+
+/** Everybody gets the same one, so an open editor follows when a draft is put back. */
 export function draftOf(name: string | null): Remembered<Draft | null> {
-	return new Remembered(`draft/${name ?? ''}`, null);
+	const key = `draft/${name ?? ''}`;
+	const draft = drafts.get(key) ?? new Remembered<Draft | null>(key, null);
+	drafts.set(key, draft);
+	return draft;
 }
+
+// Another tab may be writing the same recipe
+addEventListener('storage', ({ key }) => drafts.get(key ?? '')?.recall());

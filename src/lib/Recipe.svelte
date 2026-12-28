@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { explain } from './check.ts';
 	import type { Entry } from './entry.ts';
 	import Foods from './Foods.svelte';
 	import { t } from './language.ts';
@@ -61,11 +62,15 @@
 				{@render about?.()}
 				{#each recipe.intro as note}<p class="quiet"><Words text={note} /></p>{/each}
 
-				<header>
-					<h2>{t('Ingredients')}</h2>
-					{@render buttons?.()}
-				</header>
-				{@render portions()}
+				{#if recipe.broken}
+					<p class="broken">{explain(recipe.broken)}</p>
+				{:else}
+					<header>
+						<h2>{t('Ingredients')}</h2>
+						{@render buttons?.()}
+					</header>
+					{@render portions()}
+				{/if}
 
 				<Foods foods={recipe.foods} steps={recipe.steps} bind:done={foods} {onscale} />
 
@@ -79,7 +84,7 @@
 		</aside>
 
 		<main class="wrap">
-			<h2>{t('Preparation')}</h2>
+			{#if !recipe.broken}<h2>{t('Preparation')}</h2>{/if}
 			<ol bind:this={list}>
 				{#each recipe.steps as step (step.key)}
 					<li>
@@ -127,6 +132,10 @@
 	}
 	header :global(button) {
 		padding: 0 12px;
+	}
+	.broken {
+		margin-top: 20px;
+		overflow-wrap: anywhere;
 	}
 	.tools {
 		display: flex;

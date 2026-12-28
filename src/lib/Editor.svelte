@@ -5,7 +5,7 @@
 	import { Conflict, fileName, saveRecipe, type Stored } from './api.ts';
 	import { change, reload } from './change.ts';
 	import { check } from './check.ts';
-	import { draftOf, progressOf } from './device.svelte.ts';
+	import { draftOf, progressOf, type Draft } from './device.svelte.ts';
 	import type { Entry } from './entry.ts';
 	import Icon from './Icon.svelte';
 	import { t, type Text } from './language.ts';
@@ -31,11 +31,19 @@
 		['note', 'Note']
 	];
 
-	// What was typed survives closing the app, until it is saved or given up
+	// What was typed survives closing the app, until it is saved or given up. There is no other copy of it.
 	// svelte-ignore state_referenced_locally
 	const draft = draftOf(name);
-	// svelte-ignore state_referenced_locally
-	let { text, base } = $state(draft.current ?? { text: recipe?.text ?? template, base: recipe });
+	// One by one, because these stay the same when Lekka asks for news and there are none
+	const known = $derived(recipe?.name);
+	const saved = $derived(recipe?.text ?? template);
+	const version = $derived(recipe?.version);
+	/** What to see as long as nobody has typed anything */
+	const start = $derived<Draft>({
+		text: saved,
+		base: known && version ? { name: known, text: saved, version } : null
+	});
+	const { text, base } = $derived(draft.current ?? start);
 
 	/** What somebody else saved in the meantime */
 	let theirs = $state.raw<Stored | null>(null);
@@ -50,9 +58,10 @@
 	const withoutTitle = (text: string) => text.replace(/^title:.*$/m, '');
 	const started = $derived(name !== null || withoutTitle(text) !== withoutTitle(template));
 
-	/** Two ways to see the same text. A new recipe has no amounts yet. */
+	/** Two ways to see the same text. A new recipe has no amounts yet, and nobody finds them in a broken text. */
 	// svelte-ignore state_referenced_locally
-	let mode = $state<'amounts' | 'text'>(name !== null && result.foods.length ? 'amounts' : 'text');
+	let wanted = $state<'amounts' | 'text'>(name !== null && result.foods.length ? 'amounts' : 'text');
+	const mode = $derived(result.broken ? 'text' : wanted);
 	const scaled = $derived.by(() => {
 		const { servings } = progressOf(name ?? '').current;
 		return servings !== null && servings !== recipe?.recipe.servings;
@@ -67,20 +76,8 @@
 
 	const count = (number: number, one: Text, many: Text) => `${number} ${t(number === 1 ? one : many)}`;
 
-	function keep() {
+	function write(text: string) {
 		draft.current = { text, base };
-	}
-
-	function show(next: typeof mode) {
-		mode = next;
-		wrong = false;
-	}
-
-	function takeAmounts(changed: string | null) {
-		wrong = changed === null;
-		if (changed === null) return;
-		text = changed;
-		keep();
 	}
 
 	/** The keyboard makes the text lower. The line somebody has tapped stays in sight. */
@@ -94,17 +91,18 @@
 	}
 
 	function press(kind: Kind) {
-		const edit = mark(kind, text, field.selectionStart, field.selectionEnd);
+		// Not `text`, because a file from Windows has two signs at the end of a line, and the field counts one
+		const edit = mark(kind, field.value, field.selectionStart, field.selectionEnd);
 		field.focus();
 		field.setRangeText(edit.text, edit.from, edit.to);
 		field.setSelectionRange(edit.cursor, edit.cursor);
-		text = field.value;
-		keep();
+		write(field.value);
 	}
 
 	async function save() {
 		const file = base?.name ?? fileName(result.title);
 		const finished = `${text.trim()}\n`;
+		const sent = draft.current;
 		saving = true;
 		try {
 			if (base) {
@@ -114,8 +112,9 @@
 				await reload();
 				tell(t('Saved'));
 			}
-			draft.current = null;
 			await goto(`/recipe/${encodeURIComponent(file)}`, { replaceState: true });
+			// On a slow connection, somebody may have gone on writing in another editor
+			if (draft.current === sent) draft.current = null;
 		} catch (error) {
 			if (!(error instanceof Conflict)) {
 				tell(t('Not saved. Is there a connection? The text stays on this device.'));
@@ -124,24 +123,24 @@
 			} else if (error.current) {
 				theirs = error.current;
 			} else {
-				base = null;
+				draft.current = { text, base: null };
 				tell(t('This recipe was deleted in the meantime. Save again to bring it back.'));
 			}
-			keep();
 		} finally {
 			saving = false;
 		}
 	}
 
-	function cancel() {
-		const given = { text, base };
+	async function cancel() {
+		const given = draft.current;
 		const page = name === null ? '/new' : `/recipe/${encodeURIComponent(name)}/edit`;
+		const changed = text !== (base?.text ?? template);
+		await goto(recipe ? `/recipe/${encodeURIComponent(recipe.name)}` : '/', { replaceState: true });
 		draft.current = null;
-		goto(recipe ? `/recipe/${encodeURIComponent(recipe.name)}` : '/', { replaceState: true });
-		if (text === (base?.text ?? template)) return;
+		if (!changed) return;
 		tell(t('Changes dropped'), () => {
 			draft.current = given;
-			goto(page);
+			return goto(page);
 		});
 	}
 
@@ -152,12 +151,8 @@
 
 	/** From here on, saving replaces what the other person saved. */
 	function settle(choice: 'mine' | 'theirs') {
-		if (choice === 'theirs' && theirs) text = theirs.text;
-		// The fields for the amounts start anew with it
-		base = theirs;
+		draft.current = { text: choice === 'theirs' && theirs ? theirs.text : text, base: theirs };
 		theirs = null;
-		wrong = false;
-		keep();
 	}
 </script>
 
@@ -186,14 +181,14 @@
 	{/if}
 
 	{#if mode === 'amounts'}
+		<!-- The fields start anew when the text comes from somewhere else, and that always has its own base -->
 		{#key base}
-			<Amounts title={result.title} {text} {scaled} onchange={takeAmounts} />
+			<Amounts title={result.title} {text} {scaled} bind:wrong onchange={write} />
 		{/key}
 	{:else}
 		<textarea
 			bind:this={field}
-			bind:value={text}
-			oninput={keep}
+			bind:value={() => text, write}
 			onpointerdown={(event) => (tapped = event.clientY)}
 			onfocus={follow}
 			readonly={saving}
@@ -215,11 +210,13 @@
 
 		<div class="report quiet" aria-live="polite">
 			{#if started}
-				<p>
-					{count(result.steps.length, 'step', 'steps')},
-					{count(result.foods.length, 'ingredient', 'ingredients')},
-					{count(result.tools.length, 'tool', 'tools')}
-				</p>
+				{#if !result.broken}
+					<p>
+						{count(result.steps.length, 'step', 'steps')},
+						{count(result.foods.length, 'ingredient', 'ingredients')},
+						{count(result.tools.length, 'tool', 'tools')}
+					</p>
+				{/if}
 				{#each problems.missing as text}<p class="missing">{text}</p>{/each}
 				{#each problems.advice as text}<p>{text}</p>{/each}
 			{/if}
@@ -228,8 +225,14 @@
 
 	{#if name !== null}
 		<div class="dock float" role="toolbar" aria-label={t('View and tools')}>
-			<button aria-pressed={mode === 'amounts'} onclick={() => show('amounts')}>{t('Amounts')}</button>
-			<button aria-pressed={mode === 'text'} onclick={() => show('text')}>{t('Text')}</button>
+			<button
+				aria-pressed={mode === 'amounts'}
+				disabled={!!result.broken}
+				onclick={() => (wanted = 'amounts')}
+			>
+				{t('Amounts')}
+			</button>
+			<button aria-pressed={mode === 'text'} onclick={() => (wanted = 'text')}>{t('Text')}</button>
 			<hr />
 			<button onclick={copy} aria-label={t('Copy recipe text')}><Icon name="copy" /></button>
 		</div>
