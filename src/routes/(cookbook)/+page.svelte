@@ -43,11 +43,9 @@
 		draft.current = { text: `${text}\n`, base: null };
 		goto('/new');
 		if (!before) return;
-		tell(t('The unfinished recipe was replaced'), async () => {
+		tell(t('The unfinished recipe was replaced'), () => {
 			draft.current = before;
-			// By way of the list, because an editor that is already open keeps its text
-			await goto('/', { replaceState: true });
-			await goto('/new');
+			return goto('/new');
 		});
 	}
 

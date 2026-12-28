@@ -128,8 +128,14 @@ const GERMAN = {
 	'Take the other version': 'Die andere Fassung nehmen',
 
 	// What to look at while writing
-	'This text cannot be read. Is there an @ or # without a name?':
-		'Der Text lässt sich nicht lesen. Steht irgendwo ein @ oder # ohne Namen?',
+	'This text cannot be read.': 'Dieser Text lässt sich nicht lesen.',
+	'“{words}” cannot be read.': '„{words}“ lässt sich nicht lesen.',
+	'After ~ there has to be a time, such as ~{10%min}. For “about”, write “approx.”':
+		'Nach ~ fehlt die Zeit, zum Beispiel ~{10%min}. Für „ungefähr“ schreib „ca.“',
+	'There has to be a name after @ and #, such as @salt{} or #pot{}.':
+		'Nach @ oder # fehlt ein Name, zum Beispiel @Salz{} oder #Topf{}.',
+	'The amount between { and } is no number.': 'Die Menge zwischen { und } ist keine Zahl.',
+	'Is there an @, # or ~ that does not belong there?': 'Steht dort ein @, # oder ~, das nicht hingehört?',
 	'There is no title: “title: …” at the top, between the dashes.':
 		'Es fehlt ein Titel: „title: …“ oben zwischen den Strichen.',
 	'There is no number of servings: “servings: 4” at the top.':

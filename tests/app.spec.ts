@@ -162,11 +162,20 @@ test('changing single amounts of a recipe, while nothing else follows', async ({
 	// Salt is used in two steps, and the water of the last one is a range
 	await expect(field(page, 'Salz').nth(1)).toHaveValue('7');
 	await field(page, 'Salz').nth(1).fill('');
-	await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
-	await field(page, 'Salz').nth(1).fill('9');
 	await field(page, 'Wasser up to').fill('80');
 	await field(page, 'Makes').fill('2');
 	await field(page, 'Makes').blur();
+
+	// The empty field keeps what is saved, and takes nothing away from the others
+	const save = page.getByRole('button', { name: 'Save' });
+	await expect(save).toBeDisabled();
+	await press(page, /^Text$/);
+	await expect(save).toBeEnabled();
+	await press(page, 'Amounts');
+	await expect(field(page, 'Wasser up to')).toHaveValue('80');
+	await expect(field(page, 'Salz').nth(1)).toHaveValue('7');
+	await field(page, 'Salz').nth(1).fill('9');
+	await field(page, 'Salz').nth(1).blur();
 
 	const changed = original
 		.replace('servings: 1', 'servings: 2')
@@ -645,6 +654,93 @@ test('nothing that was typed gets lost', async ({ page }) => {
 	lose(null);
 	await press(page, 'Save');
 	await expect(page.getByRole('heading', { name: 'Unfinished' })).toBeVisible();
+});
+
+test('dropped changes come back, whatever editor is open by then', async ({ page }) => {
+	const other = load('Erdkruste');
+	await signIn(page, '/recipe/Pfannkuchen/edit');
+	await field(page, 'Milch').fill('400');
+	await press(page, 'Cancel');
+	await amount(page, 'Milch', '250 ml');
+	await follow(page, 'Edit');
+	await field(page, 'Milch').fill('');
+	await press(page, 'Undo');
+	await expect(field(page, 'Milch')).toHaveValue('400');
+	await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+
+	await press(page, 'Cancel');
+	await follow(page, 'Recipes');
+	await follow(page, /Erdkruste/);
+	await follow(page, 'Edit');
+	await expect(field(page, 'Anstellgut')).toBeVisible();
+	await press(page, 'Undo');
+	await expect(field(page, 'Milch')).toHaveValue('400');
+	await press(page, 'Save');
+	await amount(page, 'Milch', '400 ml');
+	expect(load('Pfannkuchen')).toContain('@Milch{400%ml}');
+	expect(load('Erdkruste')).toBe(other);
+
+	// Nothing is left of it
+	await follow(page, 'Edit');
+	await press(page, 'Cancel');
+	await expect(page.getByText('Changes dropped')).toBeHidden();
+});
+
+test('an open editor shows what is new, as long as nothing was typed in it', async ({ page, context }) => {
+	const change = (from: string, to: string) =>
+		writeFileSync(file('Pfannkuchen'), load('Pfannkuchen').replace(from, to));
+	const news = async () => {
+		const [answer] = await Promise.all([page.waitForResponse('**/api/recipes'), lookAgain(page)]);
+		await answer.finished();
+	};
+	await signIn(page, '/recipe/Pfannkuchen/edit');
+	await field(page, 'Milch').focus();
+	await news();
+	await expect(field(page, 'Milch')).toBeFocused();
+	change('250%ml', '300%ml');
+	await news();
+	await expect(field(page, 'Milch')).toHaveValue('300');
+
+	await field(page, 'Milch').fill('400');
+	change('300%ml', '350%ml');
+	await news();
+	await expect(field(page, 'Milch')).toHaveValue('400');
+
+	const tab = await context.newPage();
+	await tab.goto('/recipe/Pfannkuchen/edit');
+	await expect(field(tab, 'Milch')).toHaveValue('400');
+	await field(page, 'Milch').fill('450');
+	await expect(field(tab, 'Milch')).toHaveValue('450');
+});
+
+test('files from other programs: odd line ends, and a sign that Cooklang reads in its own way', async ({
+	page
+}) => {
+	const written = '---\ntitle: Linsen\nservings: 2\n---\n\n200 g Linsen etwa ~20 min kochen.\n';
+	writeFileSync(file('Linsen'), written.replaceAll('\n', '\r\n'));
+	await signIn(page, '/recipe/Linsen');
+	const hint = page.getByText('“200 g Linsen etwa ~20 min kochen.” cannot be read. After ~ there has to be');
+	await expect(hint).toBeVisible();
+	await expect(page.getByRole('heading')).toHaveText(['Linsen']);
+
+	await follow(page, 'Edit');
+	await expect(hint).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Amounts' })).toBeDisabled();
+	const select = (words: string) =>
+		text(page).evaluate((field: HTMLTextAreaElement, words) => {
+			const start = field.value.indexOf(words);
+			field.setSelectionRange(start, start + words.length);
+		}, words);
+	await select('200 g Linsen');
+	await press(page, 'Ingredient');
+	await select('~20 min');
+	await page.keyboard.type('20 min');
+	await select('20 min');
+	await press(page, 'Time');
+	await expect(hint).toBeHidden();
+	await press(page, 'Save');
+	await amount(page, 'Linsen', '200 g');
+	expect(load('Linsen')).toBe(written.replace('200 g Linsen etwa ~20 min', '@Linsen{200%g} etwa ~{20%min}'));
 });
 
 test('two phones show the same recipe', async ({ page: mine, context, browser }) => {

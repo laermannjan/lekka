@@ -174,8 +174,21 @@ test('a sentence can bend a name, the shopping list does not', () => {
 	assert.equal(foods[0].name, 'schwarzer Pfeffer');
 });
 
-test('one unreadable recipe does not spoil the next', () => {
-	assert.equal(read('@{2}').readable, false);
+test('a text with a mistake says where it is, and what helps', () => {
+	const start = '---\ntitle: ~5 Minuten Nudeln\n---\n\n== Kochen ==\n\n';
+	const hint = (text: string) => check(read(start + text)).missing.join();
+	const line = '@Nudeln{500%g} ca. 1.5 h einweichen. Dann etwa ~10 min kochen. Abgießen.';
+	assert.match(hint(line), /^“Dann etwa ~10 min kochen\.” cannot be read\. After ~ .* a time/);
+	assert.equal(hint(line.replaceAll(' ', '\r\n')).split('”')[0], '“~10');
+	assert.match(hint('In den #{} geben.'), /a name after @ and #/);
+	assert.match(hint('@{2} und @Salz{}'), /a name after @ and #/);
+	for (const amount of ['1/0%g', '%g', '=']) assert.match(hint(`@Mehl{${amount}}`), /is no number/, amount);
+	assert.match(hint('@a|b|c{}'), /does not belong there/);
+	assert.equal(hint('Bei ~ 180 °C ~{10%min} an @ und # vorbei.'), '');
+});
+
+test('any number of unreadable texts does not spoil the next', () => {
+	for (let i = 0; i < 1000; i++) assert.ok(read(`Etwa ~${i} min kochen.`).broken);
 	assert.deepEqual(shown('@Mehl{200%g}'), { Mehl: '200 g' });
 });
 
