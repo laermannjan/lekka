@@ -1,0 +1,12 @@
+.git
+.github
+.svelte-kit
+.test
+.env
+build
+deploy
+node_modules
+recipes
+test-results
+tests
+*.md

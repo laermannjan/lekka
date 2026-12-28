@@ -30,23 +30,25 @@ final class Swipe: XCTestCase {
 		say("back up"); for _ in 1...8 { swipe(0.3, 0.85) }
 	}
 	func title() -> XCUIElement { app.webViews.staticTexts["Pfannkuchen"].firstMatch }
-	/* Beside the button: on the title, on a heading, on empty space, on a line of text */
 	func beside(_ open: () -> Void) {
 		for (what, tap) in [
 			("title", { self.title().tap() }),
 			("beside the title", { self.title().coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 150, dy: 0)).tap() }),
-			("heading", { self.app.webViews.staticTexts["Zutaten"].firstMatch.tap() }),
+			("heading", { self.app.webViews.staticTexts["Ingredients"].firstMatch.tap() }),
 			("name of a food", { self.app.webViews.staticTexts["Milch"].firstMatch.tap() })
 		] as [(String, () -> Void)] { open(); say("tap on: \(what)"); tap(); sleep(2) }
 	}
-	func go() {
-		shot("1"); say("bin"); beside { self.press("Rezept löschen") }
-		press("Rezept löschen"); shot("2-asking"); title().tap(); sleep(1)
-		say("amounts"); beside { self.press("Menge Mehl") }
-		shot("3-end")
+	func start(_ n: String) { continueAfterFailure = true; name_ = n; app = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari"); app.activate(); sleep(8); if !app.webViews.staticTexts["Ingredients"].firstMatch.waitForExistence(timeout: 40) { say("NOT FOUND: page") }; at(0.915, 0.707).tap(); sleep(2) }
+	func test0Warm() { start("warm") }
+	func test1Old() { start("old"); say("amounts, before"); beside { self.press("Change amount: Mehl") }; shot("end") }
+	func test2New() {
+		start("new"); say("amounts, after"); beside { self.press("Change amount: Mehl") }
+		say("bin"); beside { self.press("Delete recipe") }
+		press("Change amount: Milch"); type("500"); press("Convert"); shot("1-converted")
+		press("Set as standard"); shot("2-standard"); for _ in 1...3 { swipe(0.75, 0.25) }; press("Earlier versions"); shot("3-versions")
+		app.webViews.links.element(boundBy: 1).tap(); sleep(3); shot("4-version")
+		press("Restore"); shot("5-restored"); swipe(0.3, 0.9); swipe(0.3, 0.9)
+		press("Delete recipe"); shot("6-asking"); press("Really delete"); shot("7-deleted"); sleep(8); press("Deleted recipes"); shot("8-gone")
+		app.webViews.links.element(boundBy: 1).tap(); sleep(3); shot("9-gone-version"); press("Restore"); shot("a-back")
 	}
-	func inSafari(_ n: String) { continueAfterFailure = true; name_ = n; app = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari"); app.activate(); sleep(8); at(0.915, 0.707).tap(); sleep(2) }
-	func test0Warm() { continueAfterFailure = true; name_ = "warm"; app.launchEnvironment["URL"] = "http://localhost:5010/#pfannkuchen"; app.launch(); sleep(30) }
-	func test1Old() { inSafari("old"); go() }
-	func test2New() { inSafari("new"); go() }
 }
