@@ -29,26 +29,21 @@ final class Swipe: XCTestCase {
 		say("push at the end and hold"); at(0.5, 0.75).press(forDuration: 0.05, thenDragTo: at(0.5, 0.25), withVelocity: .default, thenHoldForDuration: 2); sleep(2)
 		say("back up"); for _ in 1...8 { swipe(0.3, 0.85) }
 	}
-	func title() -> XCUIElement { app.webViews.staticTexts["Pfannkuchen"].firstMatch }
-	func beside(_ open: () -> Void) {
-		for (what, tap) in [
-			("title", { self.title().tap() }),
-			("beside the title", { self.title().coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 150, dy: 0)).tap() }),
-			("heading", { self.app.webViews.staticTexts["Ingredients"].firstMatch.tap() }),
-			("name of a food", { self.app.webViews.staticTexts["Milch"].firstMatch.tap() })
-		] as [(String, () -> Void)] { open(); say("tap on: \(what)"); tap(); sleep(2) }
+	func start(_ n: String) { continueAfterFailure = true; name_ = n; app = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari"); app.activate(); sleep(8); if !app.webViews.staticTexts["Zutaten"].firstMatch.waitForExistence(timeout: 40) { say("NOT FOUND: page") }; at(0.915, 0.707).tap(); sleep(2) }
+	/* By place and not by element: XCTest moves elements into view by itself */
+	func go() {
+		shot("1")
+		let bin = app.webViews.buttons["Rezept löschen"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+		let title = app.webViews.staticTexts["Pfannkuchen"].firstMatch, frame = title.frame, all = app.frame
+		let y = frame.midY / all.height
+		for (what, x, y) in [("title", (frame.minX + 40) / all.width, y), ("beside the title, middle", 0.6, y), ("beside the title, right", 0.9, y), ("between title and ingredients", 0.5, y + 0.045), ("heading", 0.15, y + 0.075), ("beside the heading", 0.7, y + 0.075), ("beside portions", 0.4, y + 0.125)] {
+			for quick in [false, true] {
+				say("\(what), \(quick ? "at once" : "slowly")"); bin.tap(); if !quick { sleep(2) }; at(Double(x), Double(y)).tap(); sleep(2)
+				if app.webViews.buttons["Wirklich löschen"].firstMatch.exists { say("STILL ASKING"); shot("asking-\(what.replacingOccurrences(of: " ", with: "-"))"); app.webViews.staticTexts["Milch"].firstMatch.tap(); sleep(1) }
+			}
+		}
 	}
-	func start(_ n: String) { continueAfterFailure = true; name_ = n; app = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari"); app.activate(); sleep(8); if !app.webViews.staticTexts["Ingredients"].firstMatch.waitForExistence(timeout: 40) { say("NOT FOUND: page") }; at(0.915, 0.707).tap(); sleep(2) }
 	func test0Warm() { start("warm") }
-	func test1Old() { start("old"); say("amounts, before"); beside { self.press("Change amount: Mehl") }; shot("end") }
-	func test2New() {
-		start("new"); say("amounts, after"); beside { self.press("Change amount: Mehl") }
-		say("bin"); beside { self.press("Delete recipe") }
-		press("Change amount: Milch"); type("500"); press("Convert"); shot("1-converted")
-		press("Set as standard"); shot("2-standard"); for _ in 1...3 { swipe(0.75, 0.25) }; press("Earlier versions"); shot("3-versions")
-		app.webViews.links.element(boundBy: 1).tap(); sleep(3); shot("4-version")
-		press("Restore"); shot("5-restored"); swipe(0.3, 0.9); swipe(0.3, 0.9)
-		press("Delete recipe"); shot("6-asking"); press("Really delete"); shot("7-deleted"); sleep(8); press("Deleted recipes"); shot("8-gone")
-		app.webViews.links.element(boundBy: 1).tap(); sleep(3); shot("9-gone-version"); press("Restore"); shot("a-back")
-	}
+	func test1Old() { start("old"); go() }
+	func test2New() { start("new"); go() }
 }

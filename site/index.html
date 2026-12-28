@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Lekka Prototyp</title>
+<meta name="claude:search" content="Prototyp einer Kochbuch-App: Rezeptliste mit Suche am unteren Rand, Rezeptansicht mit Zutaten und Schritten zum Abhaken, Umrechnen über Portionen oder eine Zutat direkt in der Liste und ein Texteditor für Cooklang-Rezepte. Bilder lassen sich vom Gerät hinzufügen. Frühere Versionen und gelöschte Rezepte lassen sich 30 Tage lang ansehen und wiederherstellen. In den Einstellungen tippt man in einer Vorschau auf ein Wort und wählt, wie es aussehen soll. Dazu gibt es fünf Farbpaletten und acht Akzentfarben. Schlicht, hell und dunkel. Auch: Rezeptverwaltung, Cooklang-Viewer, Recipe Manager.">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Grund: Akzentfarbe und die Töne, die dazu passen */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#191919);--card:light-dark(#fff,#212121);--ink:light-dark(#191919,#f0f0f0);--dim:light-dark(#585858,#b2b2b2);--soft:light-dark(#6b6b6b,#9e9e9e);--line:light-dark(#e6e6e6,#303030);--field:light-dark(#f2f2f2,#262626);--accent:var(--ink);--on:var(--bg)}
+/* Eine Akzentfarbe färbt auch die Grautöne ein wenig, mit ihrem eigenen Farbton */
+:root:not([data-accent=neutral]){--bg:light-dark(oklch(.985 .008 var(--hue)),oklch(.18 .01 var(--hue)));--card:light-dark(oklch(.997 .002 var(--hue)),oklch(.22 .013 var(--hue)));--ink:light-dark(oklch(.24 .025 var(--hue)),oklch(.94 .01 var(--hue)));--dim:light-dark(oklch(.44 .028 var(--hue)),oklch(.78 .022 var(--hue)));--soft:light-dark(oklch(.51 .028 var(--hue)),oklch(.68 .024 var(--hue)));--line:light-dark(oklch(.915 .016 var(--hue)),oklch(.3 .018 var(--hue)));--field:light-dark(oklch(.953 .014 var(--hue)),oklch(.255 .015 var(--hue)));--accent:light-dark(oklch(.49 .15 var(--hue)),oklch(.8 .115 var(--hue)));--on:light-dark(#fff,oklch(.24 .05 var(--hue)))}
+[data-accent=red]{--hue:25}[data-accent=orange]{--hue:48}[data-accent=yellow]{--hue:85}[data-accent=green]{--hue:150}[data-accent=teal]{--hue:200}[data-accent=blue]{--hue:258}[data-accent=violet]{--hue:300}[data-accent=pink]{--hue:350}
+:root{--group:light-dark(var(--card),color-mix(in srgb,var(--ink) 11%,var(--field)));--glass:light-dark(color-mix(in srgb,var(--card) 94%,transparent),color-mix(in srgb,color-mix(in srgb,var(--ink) 13%,var(--bg)) 95%,transparent))}
+/* Farbpaletten: Wie hell und wie bunt Schrift und Kästchen sind, dazu die acht Farbtöne. Die Helligkeiten sind so gewählt, dass die Schrift überall gut zu lesen ist. */
+:root,[data-palette]{--red:25;--orange:52;--yellow:92;--green:148;--teal:200;--blue:258;--violet:300;--pink:350;--text:.51 .1;--box:.95 .035;--text2:.82 .085;--box2:.32 .045}
+[data-palette=vivid]{--text:.465 .2;--box:.925 .08;--text2:.8 .15;--box2:.36 .1}
+[data-palette=earthy]{--red:32;--orange:58;--yellow:85;--green:122;--teal:172;--blue:238;--violet:325;--pink:5;--text:.495 .08;--box:.91 .045;--text2:.81 .08;--box2:.34 .042}
+[data-palette=pastel]{--text:.475 .12;--box:.905 .07;--text2:.89 .075;--box2:.43 .065}
+[data-palette=mono]{--text:.45 0;--box:.92 0;--text2:.82 0;--box2:.36 0}
+:root,[data-palette]{--c-none:currentcolor;--c-none-box:var(--field);--c-soft:var(--soft);--c-soft-box:var(--field);
+--c-red:light-dark(oklch(var(--text) var(--red)),oklch(var(--text2) var(--red)));--c-red-box:light-dark(oklch(var(--box) var(--red)),oklch(var(--box2) var(--red)));
+--c-orange:light-dark(oklch(var(--text) var(--orange)),oklch(var(--text2) var(--orange)));--c-orange-box:light-dark(oklch(var(--box) var(--orange)),oklch(var(--box2) var(--orange)));
+--c-yellow:light-dark(oklch(var(--text) var(--yellow)),oklch(var(--text2) var(--yellow)));--c-yellow-box:light-dark(oklch(var(--box) var(--yellow)),oklch(var(--box2) var(--yellow)));
+--c-green:light-dark(oklch(var(--text) var(--green)),oklch(var(--text2) var(--green)));--c-green-box:light-dark(oklch(var(--box) var(--green)),oklch(var(--box2) var(--green)));
+--c-teal:light-dark(oklch(var(--text) var(--teal)),oklch(var(--text2) var(--teal)));--c-teal-box:light-dark(oklch(var(--box) var(--teal)),oklch(var(--box2) var(--teal)));
+--c-blue:light-dark(oklch(var(--text) var(--blue)),oklch(var(--text2) var(--blue)));--c-blue-box:light-dark(oklch(var(--box) var(--blue)),oklch(var(--box2) var(--blue)));
+--c-violet:light-dark(oklch(var(--text) var(--violet)),oklch(var(--text2) var(--violet)));--c-violet-box:light-dark(oklch(var(--box) var(--violet)),oklch(var(--box2) var(--violet)));
+--c-pink:light-dark(oklch(var(--text) var(--pink)),oklch(var(--text2) var(--pink)));--c-pink-box:light-dark(oklch(var(--box) var(--pink)),oklch(var(--box2) var(--pink)));
+--heat:light-dark(oklch(.5 .17 25),oklch(.8 .11 25))}
+:root[data-theme=light],:root[data-look=light]{color-scheme:light}:root[data-theme=dark],:root[data-look=dark]{color-scheme:dark}
+/* Schriftgröße: Was man beim Kochen liest, wächst mit */
+:root{--read:18px}:root[data-size=small]{--read:16px}:root[data-size=large]{--read:22px}
+:root{--label:max(17px,calc(var(--read) - 1px));--aside:max(15px,calc(var(--read) - 3px));--tiny:max(14px,calc(var(--read) - 4px))}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Figtree,-apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,p,ul,ol{margin:0;padding:0;font-weight:600}p,ul,ol{font-weight:400}ul,ol{list-style:none}
+h1{font-size:30px;line-height:1.2;letter-spacing:-.01em}h2{font-size:21px;line-height:1.3}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0;min-height:44px;transition:opacity .15s}button:active{opacity:.5}
+button,summary,label{-webkit-user-select:none;user-select:none;touch-action:manipulation}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.quiet{color:var(--soft);font-size:15px}
+.wrap{max-width:640px;margin:auto;padding:0 20px}
+/* Wie in einer App: Die Seite selbst scrollt nie, nur ihr Inhalt. Leisten sind Teil des Rahmens und können deshalb nicht verrutschen. */
+html,body{height:100dvh;overflow:hidden}
+section{position:relative;height:100dvh}
+.roll{height:100%;overflow:hidden auto;overscroll-behavior:contain;padding-bottom:110px}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;margin:0;width:22px;height:22px;border:1.5px solid var(--soft);border-radius:50%;display:grid;place-content:center;cursor:pointer;flex:none}
+input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+input[type=checkbox]:checked::after{content:"";width:5.5px;height:10.5px;border:solid var(--on);border-width:0 2px 2px 0;transform:translateY(-1.5px) rotate(45deg)}
+/* Was ohne Verbindung nicht geht, ist grau */
+button:disabled{cursor:default}:is(.dock button,.plain,.small,.main):disabled{opacity:.35}.round:disabled svg{opacity:.35}
+.main{background:var(--accent);color:var(--on)}.warn{color:var(--heat)}
+/* Kleine Knöpfe im Inhalt */
+.small{position:relative;min-height:34px;padding:0 14px;border-radius:17px;background:var(--field);font-size:15px;font-weight:500;flex:none}.small::after{content:"";position:absolute;inset:-6px}
+/* Was schwebt: runde Knöpfe oben, eine Leiste unten. */
+.round,.dock,#toast{background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(1.7);backdrop-filter:blur(20px) saturate(1.7);box-shadow:inset 0 0 0 .5px light-dark(rgb(0 0 0/.12),rgb(255 255 255/.17)),0 4px 20px rgb(0 0 0/.14)}
+.round{display:grid;place-content:center;width:44px;height:44px;border-radius:50%}
+.bar{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;max-width:1240px;margin:auto;padding:8px 16px;pointer-events:none}.bar button{pointer-events:auto}
+.dock{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:4px;max-width:calc(100vw - 24px);padding:4px;border-radius:26px}
+.dock button{height:44px;border-radius:22px;padding:0 13px;font-size:15px;white-space:nowrap}.dock button:has(svg){display:grid;place-content:center;width:44px;padding:0;flex:none}
+.dock [aria-pressed=true]{background:light-dark(rgb(0 0 0/.08),rgb(255 255 255/.15));font-weight:600}.dock [aria-pressed=false]{color:var(--dim)}
+.dock i{width:1px;height:22px;background:var(--line);margin:0 3px}
+#toast{position:absolute;left:50%;bottom:calc(max(14px,env(safe-area-inset-bottom,0px)) + 62px);transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:6px;min-height:48px;max-width:calc(100vw - 24px);padding:2px 18px;border-radius:24px;font-size:16px;white-space:nowrap}#toast span{overflow:hidden;text-overflow:ellipsis}#toast button{padding:0 0 0 10px;font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#list .inner{max-width:680px;margin:auto;padding:8px 20px 0}
+/* Beim Suchen mit Bildschirmtastatur steht das Feld oben, dort kann sie es nie verdecken */
+@media(pointer:coarse){#finder:has(#find:focus){top:8px;bottom:auto}}
+.crown{display:flex;justify-content:space-between;align-items:center;margin:4px 0 6px}.crown .round{box-shadow:none;background:var(--field);margin-right:-4px}
+.rows button{display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;align-items:center;width:100%;padding:10px 0;text-align:left;background:linear-gradient(var(--line),var(--line)) 78px 100%/calc(100% - 78px) 1px no-repeat}.rows button:last-child{background:none}
+.rows img,.rows .tile{width:64px;height:64px;border-radius:14px;object-fit:cover;background:var(--field)}
+.rows .tile{display:grid;place-content:center;font-size:24px;font-weight:600;color:var(--soft)}:root:not([data-accent=neutral]) .rows .tile{background:color-mix(in srgb,var(--accent) 13%,var(--card));color:var(--accent)}
+.rows strong{display:block;font-weight:600;line-height:1.3}.rows small{font-size:15px;color:var(--soft)}
+/* Leise Verweise am Ende einer Seite */
+.plain{display:block;text-align:left;text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentcolor 40%,transparent)}#toGone{margin-top:10px}
+#finder{width:min(100% - 32px,520px)}#finder label{flex:1;display:flex;align-items:center;gap:10px;padding-left:14px;color:var(--soft)}#finder svg{flex:none}
+#find{flex:1;width:100%;height:44px;padding:0;border:0;background:none;color:var(--ink);font-size:17px;outline:0;appearance:none;-webkit-appearance:none}#find::placeholder{color:var(--soft)}
+</style>
+<section id="list">
+  <div class="roll"><div class="inner">
+  <div class="crown"><h1>Rezepte</h1><button class="round" id="gear" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="2.600"/><circle cx="9" cy="17" r="2.600"/></svg></button></div>
+  <div class="rows" id="rows"></div>
+  <button class="quiet plain" id="toGone" hidden>Gelöschte Rezepte</button>
+  </div></div>
+  <div class="dock" id="finder" role="search"><label><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/></svg><input id="find" type="search" placeholder="Suchen oder einfügen" aria-label="Suchen oder Rezept einfügen" autocomplete="off" enterkeyhint="search"></label><button class="main" id="add" aria-label="Neues Rezept"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+</section>
+
+<section id="book" hidden>
+<style>
+.photo{display:block;width:100%;height:auto;aspect-ratio:4/3;max-height:52vh;object-fit:cover;background:#cfccc7}
+#title{margin:20px 0 4px}
+.serve{position:relative;display:flex;align-items:center;justify-content:space-between;gap:14px;margin:10px 0 2px}#per{color:var(--soft)}
+.size{display:inline-flex;border-radius:22px;background:var(--field)}.size>button{width:46px;font-size:23px}.size button:disabled{opacity:.3;cursor:default}
+#yield{align-self:center;min-width:40px;padding:0 4px;text-align:center;font-weight:600}
+/* Beides steht in der freien Hälfte der Überschrift. So kommt und geht es, ohne dass sich darunter etwas bewegt. */
+.caption{display:flex;align-items:center;justify-content:space-between;gap:8px;height:34px}.caption h2{margin:0}.again{display:flex;gap:6px}.again .small{padding:0 12px}
+@media(max-width:374px){.again{gap:4px}.again .small{padding:0 8px;font-size:14px}}@media(max-width:339px){.again .small{padding:0 6px;font-size:13px}#view{gap:2px}#view [aria-pressed]{padding:0 9px}#view button:has(svg){width:38px}}
+aside .caption{margin-top:30px}aside .caption h2{margin:0}
+.foods{margin-top:8px}
+.foods li{position:relative;display:grid;grid-template-columns:22px minmax(0,1fr) auto;column-gap:14px;align-items:center;padding:6px 0;font-size:var(--label);cursor:pointer;background:linear-gradient(var(--line),var(--line)) 36px 100%/calc(100% - 36px) 1px no-repeat}.foods li:last-child{background:none}
+.amount{position:relative;min-height:34px;color:var(--soft);white-space:nowrap}.amount::after{content:"";position:absolute;inset:-6px -8px -6px -24px}
+/* Was auf einer grauen Fläche steht, lässt sich antippen, wie bei den Portionen */
+.foods li:not(.done) .amount{margin:2px -2px 2px 0;min-height:30px;padding:0 9px;border-radius:10px;background:var(--field);color:var(--ink)}
+.uses{grid-column:2/4;margin:-4px 0 5px;font-size:var(--tiny);line-height:1.5;color:var(--soft)}.uses>span{display:flex;justify-content:space-between;gap:12px}
+.fixed{color:var(--soft);white-space:nowrap}
+.foods .done{color:var(--soft)}.foods .done .name,.foods .done .amount{text-decoration:line-through}
+/* Eine Menge ändern: das Feld steht genau dort, wo die Zahl stand */
+.edit{display:flex;align-items:center;justify-content:flex-end;gap:5px;height:34px;margin-right:-1px;color:var(--ink);white-space:nowrap}
+.edit input{field-sizing:content;min-width:2.4em;max-width:6em;height:32px;padding:0 8px;border:0;border-radius:10px;background:var(--bg);box-shadow:0 0 0 2px var(--accent);text-align:right;font-weight:600;outline:0}
+/* Der Haken steht links, damit die Zahl nicht wandert. Er liegt über dem Namen und schiebt nichts weg. */
+.edit{position:relative}#ok{position:absolute;right:calc(100% + 8px);display:grid;place-content:center;width:36px;min-height:36px;border-radius:50%;box-shadow:0 0 0 6px var(--bg)}#ok::after{content:"";position:absolute;inset:-6px}#ok:disabled{background:var(--field);color:var(--soft)}
+#book:has(.edit) #view{visibility:hidden}
+.tools{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;font-size:var(--aside)}
+main{padding-top:38px;overflow-anchor:none}main h2{margin-bottom:4px}
+.steps>li{display:grid;grid-template-columns:22px minmax(0,1fr);column-gap:14px;padding:11px 0;cursor:pointer}.steps input{margin-top:2px}
+.steps h3,.text,.extra :is(h3,.note){font-size:var(--read);line-height:1.42}.text{margin-top:2px;color:var(--dim)}
+.untitled h3::before{content:"Schritt " attr(data-n)}
+.note{font-size:var(--aside);line-height:1.5;color:var(--soft);margin-top:6px}.extra{padding-top:16px}.extra .note{color:var(--dim);margin-top:2px}
+.shot{display:block;width:100%;aspect-ratio:3/2;margin:10px 0 4px;object-fit:cover;border-radius:16px;background:var(--field)}
+.need{display:none;margin-top:4px;font-size:var(--label);line-height:1.6;color:var(--dim)}.need li{display:flex;justify-content:space-between;gap:14px}.need strong{font-weight:600;white-space:nowrap;flex:none}.need small{font-size:var(--tiny);color:var(--soft);margin-left:6px}.steps .need:empty{display:none}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 10px}.glance{display:none;gap:5px;font-size:var(--aside);color:var(--dim)}
+.steps[data-style=list]:not(.brief) .need{display:block;font-size:var(--aside);margin:4px 0 8px}.steps[data-style=list]:not(.brief) .need li>:first-child{color:var(--soft)}
+.brief>li{padding:9px 0}.brief .need{display:block}.brief .glance{display:flex;margin-left:auto}.brief :is(.text,.note,.shot){display:none}
+.brief .untitled .text{display:block}.brief .untitled :is(.need,.glance){display:none}
+/* Erledigt: alles gleich grau, die Farben noch zu erkennen */
+.steps .done>div{--done:light-dark(color-mix(in srgb,var(--dim) 86%,var(--bg)),color-mix(in srgb,var(--dim) 84%,var(--bg)));color:var(--done);--c-soft:var(--done)}.steps .done :is(.text,.need,.need li>*,.need small,.note){color:var(--done)}.steps .done .mk{opacity:.85}
+:root[data-strike=true] .steps .done :is(.text,.need li>*){text-decoration:line-through;text-decoration-thickness:1px}
+/* Eine frühere Version ist nur zum Ansehen: ohne Haken, Portionen und Leiste */
+.stamp{margin:8px 0 6px;padding:12px 16px;border-radius:16px;background:var(--field);font-size:15px;line-height:1.45;color:var(--dim)}
+.old :is(.foods,.steps) input,.old .size button{display:none}.old .foods li,.old .steps>li{grid-template-columns:minmax(0,1fr);cursor:auto}.old .foods li{background-position:0 100%;background-size:100% 1px;grid-template-columns:minmax(0,1fr) auto}.old .uses{grid-column:1/3}.old .size{background:none}.old #yield{padding:0;min-width:0}.old .serve{flex-direction:row-reverse;justify-content:flex-end;gap:6px}
+#revive .main,#sure .main{padding:0 24px;font-weight:600;font-size:16px}#sure .main{background:var(--heat);color:var(--bg)}.old #drop{display:none}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 20px;margin-top:12px;min-height:44px}.foot a{color:var(--soft)}
+.mk.normal{font-weight:400;font-style:normal}.mk.tinted{font-weight:500}.mk.bold{font-weight:600;font-style:normal}.mk.italic{font-weight:400;font-style:italic}.mk.box{padding:1px 6px;border-radius:7px;-webkit-box-decoration-break:clone;box-decoration-break:clone}.u{white-space:nowrap}
+/* Beim Scrollen verblasst der Text, bevor er unter den Knopf läuft. Ein Bild ganz oben bleibt klar. */
+@supports(animation-timeline:scroll()){#book .bar::before{content:"";position:absolute;inset:0 0 -14px;z-index:-1;background:linear-gradient(var(--bg) 35%,transparent);opacity:0;animation:fade linear both;animation-timeline:scroll();animation-range:20px 60px}#book:has(#photo:not([hidden])) .bar::before{animation-range:220px 300px}}
+@keyframes fade{to{opacity:1}}
+@media(max-width:959px){#book:has(#photo:not([hidden])) .bar{margin-bottom:-60px}}
+@media(min-width:960px){.page{display:grid;grid-template-columns:minmax(0,440px) minmax(0,640px);gap:72px;max-width:1240px;margin:auto;padding:16px 40px 0;justify-content:center}.photo{border-radius:20px;max-height:none}.page .wrap{padding:0}main{padding-top:0}}
+</style>
+<div class="roll">
+<nav class="bar"><button class="round" id="back" aria-label="Alle Rezepte"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5 7.5 12l7 7"/></svg></button><button class="round warn" id="drop" aria-label="Rezept löschen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10.2 11v5M13.8 11v5"/></svg></button></nav>
+<div class="page">
+<aside>
+<img class="photo" id="photo" alt="" width="1200" height="900">
+<div class="wrap">
+  <h1 id="title"></h1>
+  <p class="stamp" id="stamp" hidden></p>
+  <p class="quiet" id="lead"></p>
+  <div class="caption"><h2>Zutaten</h2><div class="again" id="again" hidden><button class="small" id="reset">Zurücksetzen</button><button class="small" id="keep">Als Standard</button></div></div>
+  <div class="serve"><span id="per" aria-hidden="true"></span><div class="size" role="group" aria-label="Menge"><button id="less" aria-label="Weniger">−</button><output id="yield"></output><button id="more" aria-label="Mehr">+</button></div></div>
+  <ul class="foods" id="foods" aria-label="Zutaten"></ul>
+  <p class="quiet tools" id="tools"></p>
+</div>
+</aside>
+<main><div class="wrap">
+  <h2>Zubereitung</h2>
+  <ol class="steps" id="steps"></ol>
+  <div id="extras"></div>
+  <div class="foot"><a class="quiet" id="source"></a><button class="small" id="clear" hidden>Haken entfernen</button></div>
+  <button class="quiet plain" id="toPast" hidden>Frühere Versionen</button>
+</div></main>
+</div>
+</div>
+<div class="dock" id="view" role="toolbar" aria-label="Ansicht und Werkzeuge"><button id="full">Ausführlich</button><button id="brief">Kurz</button><i></i><button id="toEdit" aria-label="Bearbeiten"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16.500 4.500a2.100 2.100 0 0 1 3 3L8 19l-4 1z"/></svg></button><button id="toPics" aria-label="Bilder"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.500" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.600"/><path d="M4 17l5-4 3.500 2.500L16 12l4.500 4"/></svg></button><button id="toLooks" aria-label="Darstellung"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18 7.500 6 12 18M4.600 14h5.800"/><circle cx="17.500" cy="15" r="3"/><path d="M20.500 12v6"/></svg></button></div>
+<div class="dock" id="sure" hidden><button class="main" id="really">Wirklich löschen</button></div>
+<div class="dock" id="revive" hidden><button class="main" id="restore">Wiederherstellen</button></div>
+</section>
+
+<section id="shots" hidden>
+<style>
+.page-title{margin:10px 0 16px}
+.pile{border-radius:22px;background:var(--field);padding:0 16px}
+.pics li{display:flex;align-items:center;gap:14px;padding:9px 0}.pics li+li{border-top:1px solid var(--line)}
+.pics label{flex:1;display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;align-items:center;cursor:pointer;line-height:1.3}
+.pics :is(img,.tile){width:72px;height:54px;border-radius:12px;object-fit:cover;background:var(--group)}.pics .tile{display:grid;place-content:center;font-size:24px;color:var(--soft)}.pics .small{background:var(--group)}
+.pics input{position:absolute;width:1px;opacity:0;pointer-events:none}.pics label:has(:focus-visible){outline:2px solid var(--accent);border-radius:12px}
+</style>
+<div class="roll">
+<nav class="bar"><button class="round" id="fromPics" aria-label="Zurück zum Rezept"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5 7.5 12l7 7"/></svg></button></nav>
+<div class="wrap"><h1 class="page-title">Bilder</h1><ul class="pile pics" id="pics"></ul></div>
+</div>
+</section>
+
+<section id="past" hidden>
+<style>
+#pastList button{display:block;width:100%;padding:12px 0;text-align:left;line-height:1.35}#pastList li+li{border-top:1px solid var(--line)}#pastList strong{display:block;font-weight:600}#pastList small{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;color:var(--soft)}#pastNote{margin:14px 16px}
+</style>
+<div class="roll">
+<nav class="bar"><button class="round" id="fromPast" aria-label="Zurück"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5 7.5 12l7 7"/></svg></button></nav>
+<div class="wrap"><h1 class="page-title" id="pastTitle"></h1><ul class="pile" id="pastList"></ul><p class="quiet" id="pastNote"></p></div>
+</div>
+</section>
+
+<section id="prefs" hidden>
+<style>
+#prefs .bar{background:var(--bg)}
+.sample{position:sticky;top:60px;z-index:1;border-radius:22px;background:var(--field);box-shadow:0 0 0 8px var(--bg);padding:4px 16px 14px;margin-bottom:16px}.sample .small{display:block;margin-left:auto;background:var(--group)}
+/* Die Vorschau ist auch die Auswahl: Ein Wort antippen, und darunter steht, wie es aussehen soll */
+.sample .mk{cursor:pointer}.sample .mk.on{outline:1.5px dashed color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:1px;border-radius:7px}
+.sample .foot{margin:6px 0 0;min-height:34px;flex-wrap:nowrap}
+.choice{border:0;margin:0 0 22px;padding:0}.choice legend,.head{padding:0;font-size:15px;font-weight:400;color:var(--soft);margin-bottom:8px}
+.seg{display:flex;gap:3px;padding:3px;border-radius:23px;background:var(--field)}.seg label{flex:1 1 0;display:grid;place-content:center;min-height:40px;padding:0 6px;border-radius:20px;text-align:center;font-size:16px;line-height:1.2;cursor:pointer}
+.seg input,.pick input,.words input{position:absolute;opacity:0;pointer-events:none}.seg label:has(:checked){font-weight:500;background:var(--group)}:is(.seg,.pile,.words) label:has(:focus-visible){outline:2px solid var(--accent)}
+.seg.wide{display:grid;grid-template-columns:1fr 1fr}.seg.three{display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:8px}.seg.three label{font-size:15px;padding:0 2px}.seg .bold{font-weight:600}.seg .italic{font-style:italic}
+/* Die versteckten Auswahlfelder bleiben bei ihrer Beschriftung, sonst schiebt der Browser beim Antippen die ganze Seite */
+:is(.seg,.pick,.words label){position:relative}.seg label{position:relative}
+#looks{margin-bottom:26px}#looks>.choice{margin:0}#panel{display:grid;gap:18px;padding:16px}#panel .choice{margin:0}#panel .seg{background:var(--bg)}#panel .seg label:has(:checked){background:light-dark(var(--field),color-mix(in srgb,var(--ink) 16%,var(--field)))}
+/* Jede Farbe zeigt sich an dem Wort, das sie bekommt, mit Schrift und Kästchen */
+.words{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.words label{display:grid;place-content:center;min-height:42px;border-radius:12px;background:var(--bg);font-size:14px;white-space:nowrap;line-height:1.3;text-align:center;color:var(--dim);cursor:pointer}.words label:nth-child(-n+2){grid-column:span 2}.words label:has(:checked){box-shadow:0 0 0 2px var(--accent)}
+@media(max-width:379px){.pick b i{width:16px!important;height:22px!important;border-radius:5px!important;font-size:12px!important}#accents input{width:8vw!important;height:8vw!important}}@media(max-width:359px){.seg.three label{font-size:13px}.words label{font-size:12.5px}.words .mk.box{padding:1px 2px}}
+#accents{display:flex;justify-content:space-between;max-width:420px}#accents input{width:30px;height:30px;margin:0;border-radius:50%;appearance:none;-webkit-appearance:none;cursor:pointer;background:light-dark(oklch(.49 .15 var(--hue)),oklch(.8 .115 var(--hue)))}#accents [value=neutral]{background:light-dark(#191919,#f0f0f0)}#accents input:checked{outline:2px solid var(--ink);outline-offset:3px}
+.pick{display:flex;align-items:center;gap:12px;min-height:50px;cursor:pointer}.pick span:first-of-type{flex:1}.pick+.pick{border-top:1px solid var(--line)}.pick b{display:flex;gap:3px}.pick b i{display:grid;place-content:center;width:23px;height:23px;border-radius:7px;font:600 14px/1 Figtree,sans-serif}.pick svg{visibility:hidden}.pick:has(:checked) svg{visibility:visible}
+/* Schalter */
+.tick{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:34px;cursor:pointer}.pile.choice{padding:0 16px}.pile>.tick{min-height:52px;line-height:1.3;padding:8px 0}
+.tick input[type=checkbox]{width:48px;height:29px;border:0;border-radius:15px;background:light-dark(rgb(0 0 0/.14),rgb(255 255 255/.2));justify-content:start;padding:0 3px;transition:background .2s}.tick input[type=checkbox]::after,.tick input[type=checkbox]:checked::after{content:"";width:23px;height:23px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgb(0 0 0/.25);transform:none;transition:translate .2s}
+.tick input[type=checkbox]:checked{background:var(--accent)}.tick input[type=checkbox]:checked::after{translate:19px 0;background:var(--on)}
+</style>
+<div class="roll">
+<nav class="bar"><button class="round" id="leave" aria-label="Zurück"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5 7.5 12l7 7"/></svg></button></nav>
+<div class="wrap">
+  <h1 class="page-title">Darstellung</h1>
+  <div class="sample" aria-label="Vorschau"><ol class="steps" id="sample"></ol><div class="foot"><span class="quiet">Tippe auf ein Wort</span><button class="small" id="flip" type="button">Kurz</button></div></div>
+  <form id="looks"></form>
+  <form id="tones"></form>
+  <form id="choices"></form>
+  <p class="quiet">Gilt für alle Rezepte auf diesem Gerät. Die Rezepte selbst ändern sich nicht.</p>
+  <button class="small" id="plainAgain" type="button" style="margin-top:14px">Auf Standard zurücksetzen</button>
+</div>
+</div>
+</section>
+
+<section id="write" hidden>
+<style>
+#write:not([hidden]){display:flex;flex-direction:column;max-width:720px;margin:auto;padding:0 16px max(14px,env(safe-area-inset-bottom,0px))}
+#write .bar{width:100%;padding:8px 0;pointer-events:auto}#store{padding:0 18px;border-radius:22px;font-weight:600}#store:disabled{background:var(--field);color:var(--soft)}
+#keys{display:flex;gap:6px;margin-top:8px}#keys button{flex:1 1 auto;min-height:38px;padding:0 4px;border-radius:19px;background:var(--field);font-size:15px}
+#text{flex:1;display:block;width:100%;padding:14px 16px;border:0;border-radius:20px;background:var(--field);font-size:16px;line-height:1.6;resize:none;overscroll-behavior:contain;outline:0}
+#report{padding:8px 4px 0;font-size:15px;line-height:1.4;color:var(--soft);max-height:24vh;overflow:auto;flex:none}#report li{margin-top:4px}#report .stop{color:var(--heat)}
+/* Mengen: jede Zahl ein Feld, in den Gruppen der Schritte */
+#write[data-mode=figures]{padding-bottom:0}#write[data-mode=figures] :is(#text,#keys,#report){display:none}#write[data-mode=text] #figures{display:none}
+#write:has(#tasks:not([hidden]))[data-mode=text]{padding-bottom:calc(max(14px,env(safe-area-inset-bottom,0px)) + 62px)}
+#figures{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;margin:0 -16px;padding:0 16px 100px}
+#figures h2{margin:22px 16px 8px;font-size:15px;font-weight:400;color:var(--soft)}#figures .quiet{margin:-8px 0 16px}
+#figures li{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(2.2em,auto);align-items:center;gap:8px;min-height:50px;line-height:1.3}#figures li+li{border-top:1px solid var(--line)}
+#figures small{font-size:15px;color:var(--soft)}.fields{display:flex;align-items:center;gap:5px;white-space:nowrap}.unit{color:var(--soft)}
+#figures .fields label{display:flex;cursor:text;outline:0}.fields input{field-sizing:content;min-width:3.4em;max-width:6em;height:36px;padding:0 10px;border:0;border-radius:10px;background:var(--group);text-align:right;outline:0}.fields input:focus{box-shadow:0 0 0 2px var(--accent)}.wrong .fields input{box-shadow:0 0 0 2px var(--heat)}
+/* Mit Bildschirmtastatur bleibt gut die Hälfte frei. Dort passt alles hinein, und das Textfeld liegt in der Mitte. Sonst schiebt das iPhone es dorthin. */
+@media(pointer:coarse){#write:is(:has(#text:focus),.typing){height:50svh;padding-bottom:0!important}.typing #figures{padding-bottom:30svh}
+/* Das Antippen trifft das label, erst das setzt den Fokus */
+.fields input:not(:focus){pointer-events:none}#write:has(#text:focus) #report,#write:has(:is(#text,.fields input):focus) #tasks{display:none}}
+</style>
+<nav class="bar"><button class="round" id="cancel" aria-label="Abbrechen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button class="main" id="store">Speichern</button></nav>
+<div id="figures"></div>
+<textarea id="text" aria-label="Rezept als Text" spellcheck="false" autocapitalize="sentences"></textarea>
+<div id="keys" role="toolbar" aria-label="Einfügen"><button data-k="step">Schritt</button><button data-k="food">Zutat</button><button data-k="tool">Gerät</button><button data-k="time">Zeit</button><button data-k="note">Notiz</button></div>
+<div id="report" aria-live="polite"></div>
+<div class="dock" id="tasks" role="toolbar" aria-label="Bearbeiten"><button id="toFigures">Mengen</button><button id="toText">Text</button><i></i><button id="copy" aria-label="Rezepttext kopieren"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 5.5a2 2 0 0 0-2-1h-6a3 3 0 0 0-3 3v6a2 2 0 0 0 1 2"/></svg></button></div>
+</section>
+
+<div id="toast" role="status" hidden><span></span><button>Rückgängig</button></div>
+
+<!-- Die Rezepte, wie sie als Dateien im Kochbuch liegen. -->
+<script type="text/plain" class="recipe" data-id="erdkruste">
+---
+title: Erdkruste
+servings: 1
+portion: Laib, Laibe
+tags: [brot]
+author: Lutz Geißler und Marcel Paa
+source: https://www.marcelpaa.com/rezepte/erdkruste-mit-lutz-geissler/
+image: loaf.jpg
+---
+
+> Am Vorabend beginnen.
+
+== Vorteig ansetzen ==
+
+@Anstellgut{50%g} und @Wasser{285%g}(ca. 50 °C) in eine #Schüssel{} geben und verrühren. @Salz{5%g} und @Roggenvollkornmehl{250%g} dazugeben und gut verkneten. Zugedeckt bei 20 °C ~{12%h} gären lassen.
+
+== Hauptteig kneten ==
+
+@Salz{8%g}, @Wasser{250%g}(ca. 70 °C) und @Roggenvollkornmehl{355%g} zum Vorteig geben. Von Hand verkneten, bis alles gut vermischt ist. Zugedeckt bei Raumtemperatur ~{30%min} gären lassen.
+
+> Wärmer geht schneller. Läuft die Stockgare länger, wird die Stückgare kürzer.
+
+== Laib formen ==
+
+Den Teig auf einer großzügig bemehlten Arbeitsfläche rund formen. Mit dem Verschluss nach unten in den bemehlten #Gärkorb (1 kg){} legen. Oben bemehlen und zudecken.
+
+== Gehen lassen ==
+
+Bei Raumtemperatur ~{90-120%min} gehen lassen, bis die Mehlschicht deutlich reißt. #Ofen{}(250 °C Ober-/Unterhitze) rechtzeitig vorheizen.
+
+> Zu kurz: kompakt, reißt seitlich auf. Zu lang: flach und breit.
+
+== Anbacken ==
+
+Den Laib auf ein #Backblech|Blech{} mit #Backpapier{} lupfen oder stürzen. Auf mittlerer Schiene in den #Ofen{}(250 °C) schieben und bedampfen. ~{15%min} backen.
+
+> Länger bedampfen: mehr Volumen, glattere Kruste. Kürzer: rissigere, kräftigere Kruste.
+
+== Ausbacken ==
+
+Dampf ablassen und Temperatur reduzieren. Im #Ofen{}(190 °C) weitere ~{45-55%min} backen, insgesamt 60-70 min.
+
+> Länger: dickere, dunklere Kruste. Kürzer: Krume kann klitschig werden. Fertig bei 96-98 °C Kerntemperatur.
+
+== Auskühlen lassen ==
+
+Auf einem #Gitter{} ~{24%h} auskühlen lassen und erst dann anschneiden.
+</script>
+<script type="text/plain" class="recipe" data-id="kartoffelsuppe">
+---
+title: Kartoffelsuppe
+servings: 4
+portion: Portion, Portionen
+tags: [suppe, vegetarisch]
+image: soup.jpg
+---
+
+== Gemüse schneiden ==
+
+@Zwiebel{1} würfeln. @Suppengrün{1%Bund} klein schneiden. Die @mehligkochende Kartoffeln|mehligkochenden Kartoffeln{800%g} schälen und in etwa 2 cm große Würfel schneiden.
+
+> Festkochende Kartoffeln gehen auch, die Suppe wird dann weniger cremig.
+
+== Gemüse andünsten ==
+
+@Butter oder Öl{2%EL} im #Topf{} erhitzen. Zwiebel darin glasig dünsten. Suppengrün dazugeben und ein paar Minuten mitdünsten. Zusammen dauert das ~{7%min}.
+
+> Für Curry-Kokos etwas Ingwer und 1 TL Currypulver mitbraten.
+
+== Suppe kochen ==
+
+Kartoffeln, @Gemüsebrühe{1000%ml} und @getrockneter Majoran|getrockneten Majoran{1%TL} dazugeben und aufkochen. Zugedeckt ~{20%min} köcheln lassen, bis die Kartoffeln weich sind.
+
+> Statt Majoran geht Thymian oder halb so viel Oregano. Für Curry-Kokos weglassen.
+
+== Pürieren ==
+
+Mit dem #Stabmixer{} ganz fein pürieren. Wer Stücke mag, nur teilweise pürieren.
+
+== Abschmecken ==
+
+Nach Belieben @?Sahne{100%ml} oder @?Kokosmilch{100%ml} einrühren. Je nach Brühe mit @Salz{0.5%TL} und @schwarzer Pfeffer|schwarzem Pfeffer{0.25%TL} abschmecken. Bei Bedarf mit etwas Wasser verdünnen.
+
+> Für Curry-Kokos die Kokosmilch nehmen und mit einem Spritzer Limette abschmecken.
+
+> Die Suppe dickt beim Stehen nach. Dazu passen vegetarische Würstchen in Scheiben oder geröstete Brotwürfel.
+</script>
+<script type="text/plain" class="recipe" data-id="roggenquarkbrot">
+---
+title: Roggenquarkbrot
+servings: 1
+portion: Kastenbrot, Kastenbrote
+tags: [brot]
+---
+
+> Am Vorabend beginnen.
+
+== Vorteig ansetzen ==
+
+@Roggenvollkornmehl{240%g}, @Wasser{240%g}(35 °C), @Anstellgut{50%g} und @Salz{5%g} zum Sauerteig verrühren. Abgedeckt bei 20-22 °C ~{12-16%h} reifen lassen, bis er milchig-säuerlich riecht. Währenddessen weiter zum Brühstück.
+
+== Brühstück ansetzen ==
+
+@Roggenschrot{300%g} mit @Wasser{300%g}(kochend) übergießen. Abgedeckt ganz auskühlen lassen.
+
+== Hauptteig mischen ==
+
+Sauerteig, Brühstück, @Sonnenblumenkerne{100%g}, @Roggenvollkornmehl{60%g}, @Magerquark{75%g}, @Salz{7%g} und @Honig{1%TL} von Hand vermengen. @Wasser{40-60%g}(30 °C) nach Konsistenz zugeben. ~{20-30%min} ruhen lassen.
+
+== Form füllen ==
+
+#Kastenform (30 cm){} einfetten und mit @Haferflocken{} ausstreuen. Teig hineingeben und mit nasser Hand glattstreichen.
+
+== Gehen lassen ==
+
+~{60-90%min} gehen lassen, bis die Oberfläche aufreißt. #Ofen{}(250 °C) rechtzeitig vorheizen.
+
+== Anbacken ==
+
+In den #Ofen{}(250 °C) schieben und ~{15%min} backen.
+
+== Ausbacken ==
+
+Temperatur reduzieren. Im #Ofen{}(190 °C) weitere ~{55-65%min} backen, insgesamt 70-80 min.
+
+> Fertig bei 96-98 °C Kerntemperatur.
+
+== Auskühlen lassen ==
+
+~{24%h} auskühlen lassen, sonst wird die Krume klitschig.
+</script>
+<script type="text/plain" class="recipe" data-id="gefuellte-paprika">
+---
+title: Gefüllte Paprika
+servings: 4
+portion: Portion, Portionen
+tags: [hauptgericht, vegetarisch]
+---
+
+> Lassen sich gut einfrieren.
+
+== Reis kochen ==
+
+@Reis{200%g} nach Packungsangabe kochen. Währenddessen weiter zum Gemüse.
+
+== Gemüse vorbereiten ==
+
+@Zwiebel{1} würfeln und @Knoblauch{3%Zehen} fein hacken. Von den @Paprika{4} die Deckel abschneiden und die Kerne entfernen. @schwarze Bohnen{240%g} abtropfen lassen.
+
+== Füllung kochen ==
+
+@Olivenöl{2%EL} in eine #große Pfanne{} geben. Zwiebel und Knoblauch darin ~{5%min} weich dünsten. @Dosentomaten{400%g}, @Kreuzkümmel{1%TL}, @geräuchertes Paprikapulver{1%TL}, Bohnen und Reis unterrühren. #Ofen{}(190 °C) vorheizen.
+
+== Paprika füllen ==
+
+Paprika füllen und in eine #Auflaufform{} stellen. @Cheddar{100%g} reiben und darüberstreuen.
+
+== Backen ==
+
+Im #Ofen{}(190 °C) ~{30%min} backen, bis die Paprika weich sind und der Käse Blasen wirft. Mit @Salsa Verde{} servieren.
+</script>
+<script type="text/plain" class="recipe" data-id="pfannkuchen">
+---
+title: Pfannkuchen
+servings: 4
+portion: Portion, Portionen
+tags: [frühstück, vegetarisch]
+---
+
+== Teig mixen ==
+
+@Eier{3}, @Mehl{125%g}, @Milch{250%ml} und @Meersalz{1%Prise} im #Mixer{} glatt mixen. In eine #Schüssel{} gießen und ~{15%min} ruhen lassen.
+
+== Pfannkuchen backen ==
+
+@Butter{} in einer #beschichtete Pfanne|beschichteten Pfanne{} bei mittlerer Hitze schmelzen. 1 Kelle Teig hineingeben und dünn verteilen. 1-2 min backen, bis sich der Rand löst. Wenden und 1 weitere Minute backen.
+
+== Servieren ==
+
+Sofort mit Belag nach Wahl servieren.
+</script>
+
+<script type="text/plain" class="recipe" data-id="vinaigrette">
+---
+title: Vinaigrette
+servings: 4
+portion: Portion, Portionen
+tags: [salat, vegan]
+---
+
+@Weißweinessig{2%EL}, @Senf{1%TL} und @Salz{0.5%TL} in einem #Schraubglas{} verrühren.
+
+@Olivenöl{6%EL} dazugeben und das Glas fest verschließen.
+
+Kräftig schütteln, bis alles cremig ist.
+</script>
+<script type="text/plain" class="recipe" data-id="veganer-blaubeer-kaesekuchen">
+---
+title: Veganer Blaubeer-Käsekuchen
+servings: 1
+portion: Kuchen, Kuchen
+tags: [gebäck, vegan]
+source: https://www.springlane.de/magazin
+---
+
+> Am Vorabend beginnen.
+
+== Cashews einweichen ==
+
+@Cashewkerne{300%g} mit reichlich Wasser bedecken und über Nacht einweichen.
+
+== Blaubeeren erhitzen ==
+
+@Blaubeeren{150%g} waschen und in einem #kleiner Topf|kleinen Topf{} bei niedriger Hitze erwärmen. Sobald sie aufplatzen, mit einer Gabel zerdrücken und gut umrühren. Vom Herd nehmen und @Chiasamen{0.5%EL} unterrühren. Zum Abkühlen und Binden beiseitestellen.
+
+== Blaubeeren pürieren ==
+
+Die ausgekühlten Blaubeeren im #Hochleistungsmixer{} zu einem gleichmäßigen Püree mixen.
+
+== Keksboden mixen ==
+
+#Ofen{}(175 °C) vorheizen. @vegane Kekse{250%g} und @Kokosöl{2%EL} im Hochleistungsmixer zu feinen Krümeln mixen. Einen Löffel davon mit zwei Fingern zusammendrücken. Ist die Masse zu trocken und hält nicht zusammen, noch @Kokosöl{1%EL} dazugeben.
+
+== Boden backen ==
+
+Die Krümel in einer eingefetteten #Springform{} verteilen und leicht andrücken. Im #Ofen{}(175 °C) ~{8-10%min} leicht goldbraun backen. Zum Abkühlen beiseitestellen.
+
+== Cashewcreme mixen ==
+
+Die Cashewkerne gründlich abspülen. Mit @Zitronensaft{2%EL}, @Agavendicksaft{100%ml}, @Vanilleextrakt{2%TL}, @Kokoscreme{150%g}, @Kokosöl{1%EL} und @Salz{0.5%TL} im Hochleistungsmixer mixen, bis die Creme glatt und geschmeidig ist.
+
+> Statt Kokoscreme geht der cremige Teil einer gekühlten Dose Kokosmilch, statt Agavendicksaft Ahornsirup.
+
+== Kokosmilch andicken ==
+
+@Kokosmilch{120%ml} in einem #kleiner Stieltopf|kleinen Stieltopf{} zum Kochen bringen. @Agar-Agar{0.5%TL} unter ständigem Rühren einstreuen und etwa ~{1%min} weiterköcheln lassen.
+
+> Für schnittfeste Stücke 1 TL Agar-Agar kalt einrühren und mindestens 2 Minuten sprudelnd kochen.
+
+== Creme fertig mixen ==
+
+Die angedickte Kokosmilch zur Cashewcreme geben und noch einmal mixen, bis alles gut vermengt ist.
+
+> Zügig arbeiten, sonst bildet das Agar-Agar Klümpchen. Die Cashewcreme sollte zimmerwarm sein.
+
+== Kuchen füllen ==
+
+Die Creme auf den Keksboden geben und glatt streichen. Das Blaubeerpüree mit einem Esslöffel in Klecksen darauf verteilen.
+
+== Marmorieren ==
+
+Ein Tafelmesser in kreisenden Bewegungen über die Oberfläche ziehen, bis sich die Kleckse zu einem Muster verbinden.
+
+== Kühlen ==
+
+Den Kuchen im Kühlschrank vollständig auskühlen lassen.
+
+> Mindestens 6 Stunden, besser über Nacht.
+</script>
+<script type="text/plain" class="recipe" data-id="einfache-bratkartoffeln-mit-zwiebeln">
+---
+title: Einfache Bratkartoffeln mit Zwiebeln
+servings: 2
+portion: Portion, Portionen
+tags: [beilage, vegetarisch]
+---
+
+== Kartoffeln und Zwiebeln schneiden ==
+
+@festkochende Kartoffeln{6}(mittelgroß) schälen und in dünne Scheiben schneiden. Mit einem Tuch trocken tupfen. @Zwiebeln{2} in Streifen schneiden.
+
+== Mit Deckel braten ==
+
+@Öl oder Butterschmalz{3%EL} in einer #große Pfanne|großen Pfanne{} heiß werden lassen. Kartoffeln hineingeben und den #Deckel{} auflegen. Bei mittlerer Hitze ~{10%min} braten und ab und zu wenden.
+
+== Ohne Deckel bräunen ==
+
+Deckel abnehmen. ~{10%min} weiterbraten, bis die Kartoffeln braun sind. Dabei nicht zu oft wenden.
+
+== Zwiebeln mitbraten ==
+
+Zwiebeln dazugeben und ~{8%min} mitbraten, bis sie goldbraun sind.
+
+== Würzen ==
+
+@Butter{1%EL}, @Salz{1%TL} und @Pfeffer{1%Prise} dazugeben. Umrühren und servieren.
+
+> Erst jetzt salzen, sonst werden die Kartoffeln matschig.
+</script>
+<!-- Ein gelöschtes Rezept, damit es unter „Gelöschte Rezepte“ etwas zu sehen gibt -->
+<script type="text/plain" id="gone">
+---
+title: Linsensalat
+servings: 2
+portion: Portion, Portionen
+tags: [salat, vegan]
+---
+
+== Linsen kochen ==
+
+@Berglinsen{200%g} in reichlich Wasser ~{25%min} bissfest kochen, abgießen und abkühlen lassen.
+
+== Salat mischen ==
+
+@Tomaten{2} und @Gurke{0.5} klein würfeln. Mit den Linsen, @Olivenöl{3%EL}, @Zitronensaft{2%EL} und @Salz{0.5%TL} mischen.
+</script>
+<script src="cook.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
