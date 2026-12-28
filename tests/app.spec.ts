@@ -17,7 +17,10 @@ test.beforeEach(() => {
 
 async function signIn(page: Page, address = '/') {
 	await page.goto(address);
-	await page.getByPlaceholder('Enter any login').fill('Jan');
+	const name = page.getByPlaceholder('Enter any login');
+	// The page gives this field the focus by itself. If that came later, the password would end up in it.
+	await expect(name).toBeFocused();
+	await name.fill('Jan');
 	await page.getByPlaceholder('and password').fill('anything');
 	await page.getByRole('button', { name: 'Sign-in' }).click();
 	await page.getByRole('button', { name: 'Continue' }).click();
