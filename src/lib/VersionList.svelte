@@ -15,6 +15,8 @@
 		rows: { version: Version; title: string; text: string }[];
 	}
 	let { title, back, days, rows }: Props = $props();
+
+	const capital = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
 </script>
 
 <svelte:head><title>{title}</title></svelte:head>
@@ -33,8 +35,8 @@
 				{#each rows as { version: { name, id }, title, text } (id)}
 					<li>
 						<a href="/recipe/{encodeURIComponent(name)}/versions/{id}">
-							<strong>{title}</strong>
-							<small>{text}</small>
+							<strong>{capital(title)}</strong>
+							<small>{capital(text)}</small>
 						</a>
 					</li>
 				{/each}
@@ -64,9 +66,6 @@
 		-webkit-line-clamp: 3;
 		line-clamp: 3;
 		-webkit-box-orient: vertical;
-	}
-	:is(strong, small)::first-letter {
-		text-transform: uppercase;
 	}
 	ul + p {
 		margin: 14px 16px;

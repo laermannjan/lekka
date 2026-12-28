@@ -498,8 +498,8 @@ test('earlier versions and deleted recipes come back', async ({ page }) => {
 	await follow(page, 'Earlier versions');
 	await expect(page.getByRole('heading', { name: 'Earlier versions' })).toBeVisible();
 	await expect(rows).toHaveText([
-		/^\s*today, .*other pictures$/i,
-		/^\s*today, .*50\u00a0g Anstellgut instead of 60\u00a0g, other pictures$/i
+		/^\s*Today, .*Other pictures$/,
+		/^\s*Today, .*50\u00a0g Anstellgut instead of 60\u00a0g, other pictures$/
 	]);
 	await rows.nth(1).getByRole('link').click();
 	await expect(page.getByText('Different from now: 50\u00a0g Anstellgut')).toBeVisible();
@@ -535,7 +535,7 @@ test('earlier versions and deleted recipes come back', async ({ page }) => {
 	await page.reload();
 	await follow(page, 'Deleted recipes');
 	await expect(page.getByRole('heading', { name: 'Deleted recipes' })).toBeVisible();
-	await expect(rows).toHaveText(/Erdkruste.*deleted today, 30 days left/);
+	await expect(rows).toHaveText(/Erdkruste.*Deleted today, 30 days left/);
 	await rows.getByRole('link').click();
 	await press(page, 'Restore');
 	await expect(page.getByText('Restored')).toBeVisible();
