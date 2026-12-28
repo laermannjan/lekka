@@ -511,6 +511,7 @@ test('earlier versions and deleted recipes come back', async ({ page }) => {
 	await expect(page.getByRole('button', { name: /Change amount/ }).first()).toBeDisabled();
 
 	await press(page, 'Restore');
+	await expect(page.getByText('Restored')).toBeVisible();
 	await amount(page, 'Anstellgut', '50 g');
 	expect(load('Erdkruste')).toBe(original);
 	expect(existsSync('.test/Erdkruste.jpg')).toBe(true);
@@ -537,6 +538,7 @@ test('earlier versions and deleted recipes come back', async ({ page }) => {
 	await expect(rows).toHaveText(/Erdkruste.*deleted today, 30 days left/);
 	await rows.getByRole('link').click();
 	await press(page, 'Restore');
+	await expect(page.getByText('Restored')).toBeVisible();
 	await amount(page, 'Anstellgut', '60 g');
 	await follow(page, 'Recipes');
 	await expect(page.getByRole('link', { name: /Erdkruste/ })).toBeVisible();
