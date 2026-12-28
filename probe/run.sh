@@ -1,5 +1,5 @@
 #!/bin/bash
-# The prototype on a simulated iPhone: in a frame inside an app, before and after, and directly in Safari
+# Taps beside a button in the prototype, before and after
 cd "$(dirname "$0")/.."
 mkdir -p /tmp/shots
 ls -d /Applications/Xcode* | tail -8; xcrun simctl list runtimes | grep iOS
@@ -8,13 +8,10 @@ U=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require
 defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
 xcrun simctl boot $U; xcrun simctl bootstatus $U -b >/dev/null
 xcodebuild build-for-testing -project probe/Try.xcodeproj -scheme Try -destination id=$U -derivedDataPath /tmp/dd 2>&1 | grep -E "error|BUILD" | head -20
-(cd app && npm ci --no-audit --no-fund >/dev/null 2>&1 && npx vite build 2>&1 | tail -1)
-cp -r app/tests/recipes /tmp/recipes
-(cd app && PORT=4190 RECIPES=/tmp/recipes node build) &
 node probe/serve.mjs &
 sleep 2
 mkdir -p /tmp/burst
-for t in test0Warm test1App test6SafariApp:recipe/Roggenquarkbrot; do
+for t in test0Warm 'test1Old:old/#pfannkuchen' 'test2New:#pfannkuchen'; do
 	echo "=== $t"
 	case $t in *:*) xcrun simctl terminate $U com.apple.mobilesafari; sleep 2; xcrun simctl openurl $U "http://localhost:5010/${t#*:}"; sleep 20;; esac
 	n=${t%%:*}; rm -f /tmp/on

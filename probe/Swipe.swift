@@ -29,21 +29,24 @@ final class Swipe: XCTestCase {
 		say("push at the end and hold"); at(0.5, 0.75).press(forDuration: 0.05, thenDragTo: at(0.5, 0.25), withVelocity: .default, thenHoldForDuration: 2); sleep(2)
 		say("back up"); for _ in 1...8 { swipe(0.3, 0.85) }
 	}
-	func go() {
-		let safari = name_.hasPrefix("safari")
-		shot("1"); say("an amount further down"); press("Change amount: Sonnenblumenkerne"); shot("2-amount"); type("200"); shot("3-typed")
-		say("check mark"); press("Convert"); shot("4-done")
-		say("pull at the top"); at(0.5, 0.3).press(forDuration: 0.05, thenDragTo: at(0.5, 0.75), withVelocity: .default, thenHoldForDuration: 1); sleep(1)
-		say("edit"); press("Edit"); sleep(1); shot("5-edit")
-		say("a field low on the screen"); field("Roggenschrot"); shot("6-field"); type("77"); shot("7-typed")
-		say("the one below it"); field("Sonnenblumenkerne"); shot("7b-other"); type("88"); shot("7c-typed")
-		say("the text"); press("Save"); sleep(1); shot("8-saved"); press("Edit"); press("Text"); at(0.4, 0.6).tap(); sleep(4); type(" NEW"); shot("9-text"); press("Save"); sleep(1)
-		say("search"); press("Recipes"); sleep(2); at(0.4, safari ? 0.86 : 0.925).tap(); sleep(4); shot("a-search"); type("sal"); shot("b-search")
+	func title() -> XCUIElement { app.webViews.staticTexts["Pfannkuchen"].firstMatch }
+	/* Beside the button: on the title, on a heading, on empty space, on a line of text */
+	func beside(_ open: () -> Void) {
+		for (what, tap) in [
+			("title", { self.title().tap() }),
+			("beside the title", { self.title().coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 150, dy: 0)).tap() }),
+			("heading", { self.app.webViews.staticTexts["Zutaten"].firstMatch.tap() }),
+			("name of a food", { self.app.webViews.staticTexts["Milch"].firstMatch.tap() })
+		] as [(String, () -> Void)] { open(); say("tap on: \(what)"); tap(); sleep(2) }
 	}
-	func framed(_ v: String, _ hash: String) { continueAfterFailure = true; name_ = v; app.launchEnvironment["URL"] = "http://localhost:5010/recipe/Roggenquarkbrot"; app.launch(); sleep(15) }
+	func go() {
+		shot("1"); say("bin"); beside { self.press("Rezept löschen") }
+		press("Rezept löschen"); shot("2-asking"); title().tap(); sleep(1)
+		say("amounts"); beside { self.press("Menge Mehl") }
+		shot("3-end")
+	}
 	func inSafari(_ n: String) { continueAfterFailure = true; name_ = n; app = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari"); app.activate(); sleep(8); at(0.915, 0.707).tap(); sleep(2) }
-
-	func test0Warm() { framed("new", ""); sleep(20); shot("warm") }
-	func test1App() { framed("app", ""); go() }
-	func test6SafariApp() { inSafari("safari-app"); go() }
+	func test0Warm() { continueAfterFailure = true; name_ = "warm"; app.launchEnvironment["URL"] = "http://localhost:5010/#pfannkuchen"; app.launch(); sleep(30) }
+	func test1Old() { inSafari("old"); go() }
+	func test2New() { inSafari("new"); go() }
 }
