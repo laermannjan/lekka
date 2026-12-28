@@ -20,6 +20,10 @@
 		)
 	);
 	const hits = $derived(search(sorted, query));
+	/** Whether a recipe was deleted that can still be brought back */
+	const deleted = $derived(
+		Object.keys(data.versions).some((name) => !data.entries.some((entry) => entry.name === name))
+	);
 
 	function hint({ name, recipe }: Entry, food?: string): string {
 		if (food) return t('with {food}', { food });
@@ -92,6 +96,11 @@
 		{#if !data.entries.length}<p class="quiet">{t('No recipes yet.')}</p>{/if}
 		{#if data.unreadable.length}
 			<p class="quiet">{t('These files cannot be read: {files}', { files: data.unreadable.join(', ') })}</p>
+		{/if}
+		{#if deleted && !query}
+			<p class="quiet">
+				<a class="link" href={data.copied ? undefined : '/deleted'}>{t('Deleted recipes')}</a>
+			</p>
 		{/if}
 	</main>
 </Roll>

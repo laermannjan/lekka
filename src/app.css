@@ -111,9 +111,17 @@ label {
 button:active {
 	opacity: 0.5;
 }
-:disabled {
+:disabled,
+a:not([href]) {
 	opacity: 0.35;
 	cursor: default;
+}
+/* What floats has something behind it that would show through */
+.float:disabled {
+	opacity: 1;
+}
+.float:disabled > * {
+	opacity: 0.35;
 }
 :focus-visible {
 	outline: 2px solid var(--accent);
@@ -266,6 +274,12 @@ input[type='checkbox']:checked::after {
 	margin: 0 3px;
 	border: 0;
 	background: var(--line);
+}
+/* A bar that is nothing but one button */
+.dock > .main:only-child {
+	padding: 0 24px;
+	font-size: 16px;
+	font-weight: 600;
 }
 /* The narrowest phones, or a larger text in the settings of the phone */
 @media (max-width: 339px) {

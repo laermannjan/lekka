@@ -1,5 +1,5 @@
-import { pictureAddress, type Everything, type Stored } from './api.ts';
-import { picturesOf } from './pictures.ts';
+import { pictureAddress, type Everything, type Pictures, type Stored } from './api.ts';
+import { picturesOf, recipeOf } from './pictures.ts';
 import { read, type Recipe } from './recipe.ts';
 
 /** A recipe with everything the screens need of it */
@@ -14,11 +14,23 @@ export interface Entry extends Stored {
 
 /** `pictures` is missing in what a device has kept from an earlier version of Lekka. */
 export function entries({ recipes, pictures = {} }: Everything): Entry[] {
+	const names = new Set(recipes.map(({ name }) => name));
+	const own: Record<string, Pictures> = {};
+	for (const [file, stamp] of Object.entries(pictures)) {
+		const name = recipeOf(file, (name) => names.has(name));
+		if (name) (own[name] ??= {})[file] = stamp;
+	}
 	return recipes.map((stored) => {
 		const recipe = read(stored.text);
 		const { title, image } = recipe;
-		const own = picturesOf(stored.name, pictures);
+		const shown = picturesOf(stored.name, own[stored.name] ?? {});
 		const named = /^https?:/.test(image) ? image : pictures[image] && pictureAddress(image, pictures[image]);
-		return { ...stored, title: title || stored.name, recipe, pictures: own, picture: own[0] ?? named ?? '' };
+		return {
+			...stored,
+			title: title || stored.name,
+			recipe,
+			pictures: shown,
+			picture: shown[0] ?? named ?? ''
+		};
 	});
 }

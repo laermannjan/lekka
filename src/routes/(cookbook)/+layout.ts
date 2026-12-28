@@ -31,6 +31,8 @@ export const load: LayoutLoad = async ({ fetch, url, depends }) => {
 	return {
 		person: shown.person,
 		unreadable: shown.unreadable,
+		/** Missing in what a device has kept from an earlier version of Lekka */
+		versions: shown.versions ?? {},
 		/** Set if there is no connection: how old the recipes are */
 		copied: shown.copied,
 		entries: entries(shown)

@@ -199,6 +199,29 @@
 		position: absolute;
 		inset: -8px -8px -8px -24px;
 	}
+	/* In an earlier version, nothing can be changed or ticked */
+	li:has(input:disabled) {
+		background-position: 0 100%;
+		background-size: 100% 1px;
+	}
+	label:has(> input:disabled) {
+		grid-template-columns: minmax(0, 1fr) auto;
+		cursor: auto;
+	}
+	input[type='checkbox']:disabled {
+		display: none;
+	}
+	:disabled ~ small {
+		grid-column: 1 / 3;
+	}
+	.amount:disabled {
+		margin: 0;
+		padding: 0;
+		background: none;
+		color: var(--soft);
+		opacity: 1;
+	}
+
 	.done {
 		color: var(--soft);
 	}

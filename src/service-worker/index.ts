@@ -13,6 +13,7 @@ const COPIES = 'copies';
 const PATIENCE = 4000;
 
 const PICTURES = pictureAddress('');
+const EVERYTHING = '/api/recipes';
 
 const files = [...immutable, ...assets].map(({ path }) => resolve(path));
 
@@ -32,9 +33,11 @@ self.addEventListener('fetch', (event) => {
 	if (origin !== self.location.origin) return;
 
 	if (method === 'GET' && pathname.startsWith(PICTURES)) event.respondWith(picture(event.request));
-	else if (pathname.startsWith('/api/'))
-		event.respondWith(method === 'GET' ? fresh(event) : saved(event.request));
-	else if (method !== 'GET') return;
+	else if (pathname === EVERYTHING) event.respondWith(fresh(event));
+	else if (pathname.startsWith('/api/')) {
+		// Earlier versions are only for somebody with a connection
+		if (method !== 'GET') event.respondWith(saved(event.request));
+	} else if (method !== 'GET') return;
 	else if (files.includes(pathname)) event.respondWith(fromApp(event.request));
 	else if (mode === 'navigate' && !pathname.startsWith('/sign-in')) event.respondWith(fromApp('/'));
 });
@@ -46,12 +49,12 @@ async function start() {
 	await self.clients.claim();
 	// The page that is open now has fetched its recipes before there was anybody here to copy them
 	const copies = await caches.open(COPIES);
-	await copies.add('/api/recipes').catch(() => {});
+	await copies.add(EVERYTHING).catch(() => {});
 	await dropOldPictures(copies);
 }
 
 async function dropOldPictures(copies: Cache) {
-	const everything: Everything | undefined = await (await copies.match('/api/recipes'))?.json();
+	const everything: Everything | undefined = await (await copies.match(EVERYTHING))?.json();
 	const current = Object.entries(everything?.pictures ?? {}).map((picture) => pictureAddress(...picture));
 	for (const { url } of await copies.keys()) {
 		const { pathname, search } = new URL(url);
@@ -107,19 +110,21 @@ async function saved(request: Request): Promise<Response> {
 	const response = await fetch(request);
 	if (!response.ok) return response;
 	const copies = await caches.open(COPIES);
-	const copy = await copies.match('/api/recipes');
+	const copy = await copies.match(EVERYTHING);
 	if (!copy) return response;
 
 	const { recipes: before, ...rest }: Everything = await copy.json();
-	const { pictures, ...recipe }: Changed = await response.clone().json();
+	const { pictures, versions, ...recipe }: Changed = await response.clone().json();
 	const address = new URL(request.url).pathname;
-	const recipes = before.filter(({ name }) => address !== `/api/recipes/${encodeURIComponent(name)}`);
+	const recipes = before.filter(
+		({ name }) => name !== recipe.name && address !== `${EVERYTHING}/${encodeURIComponent(name)}`
+	);
 	if (recipe.name) recipes.push(recipe as Stored);
 	const { headers } = copy;
 	await keep(
 		copies,
-		'/api/recipes',
-		new Response(JSON.stringify({ ...rest, recipes, pictures }), { headers })
+		EVERYTHING,
+		new Response(JSON.stringify({ ...rest, recipes, pictures, versions }), { headers })
 	);
 	return response;
 }

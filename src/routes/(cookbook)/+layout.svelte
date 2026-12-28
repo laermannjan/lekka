@@ -10,6 +10,13 @@
 	function refresh() {
 		if (document.visibilityState === 'visible') reload();
 	}
+
+	// One slow answer is enough for the hint below, and nobody else says when the next one would be fast
+	$effect(() => {
+		if (!data.copied) return;
+		const timer = setInterval(refresh, 10_000);
+		return () => clearInterval(timer);
+	});
 </script>
 
 <svelte:window ononline={refresh} onoffline={refresh} />

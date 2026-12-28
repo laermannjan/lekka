@@ -16,13 +16,33 @@ export interface Everything {
 	/** Files in the folder that could not be read */
 	unreadable: string[];
 	pictures: Pictures;
+	/** The newest earlier version of each recipe, also of deleted ones: where taking something back leads to */
+	versions: Record<string, string>;
+}
+
+/** What a recipe was like before somebody changed or deleted it */
+export interface Version {
+	name: string;
+	id: string;
+	/** Until when it was like this */
+	time: number;
+	text: string;
+	/** Its pictures at that time */
+	pictures: Pictures;
+}
+
+export interface Earlier {
+	/** How long a version is kept */
+	days: number;
+	/** Newest first */
+	versions: Version[];
 }
 
 /** All picture files, each with a stamp that changes whenever the picture does */
 export type Pictures = Record<string, string>;
 
-/** What the server says to a change: the recipe if it was one that is still there, and all pictures */
-export type Changed = Partial<Stored> & { pictures: Pictures };
+/** What the server says to a change: the recipe if there still is one, and what else is different now */
+export type Changed = Partial<Stored> & Pick<Everything, 'pictures' | 'versions'>;
 
 /** A title as a file name: "Bread/rolls: light" becomes "Bread rolls light" */
 export function fileName(title: string): string {
@@ -57,31 +77,31 @@ export async function saveRecipe(
 	text: string,
 	seen: string | null,
 	steps: (number | null)[] = []
-): Promise<Stored> {
-	try {
-		return await (await send('PUT', recipeAddress(name), { text, seen, steps })).json();
-	} catch (error) {
-		// It was saved the last time, only the answer got lost on the way
-		if (error instanceof Conflict && error.current?.text === text) return error.current;
-		throw error;
-	}
+): Promise<Changed> {
+	return send('PUT', recipeAddress(name), { text, seen, steps });
 }
 
-export async function removeRecipe({ name, version }: Stored): Promise<void> {
-	await send('DELETE', recipeAddress(name), { seen: version });
+export async function removeRecipe({ name, version }: Stored): Promise<Changed> {
+	return send('DELETE', recipeAddress(name), { seen: version });
 }
 
-export async function savePicture(address: string, picture: Blob): Promise<void> {
-	await send('PUT', address, picture);
+/** Makes a recipe what it was in the version `id`. `seen` is the version it has now, null if it was deleted. */
+export async function restoreRecipe(name: string, id: string, seen: string | null): Promise<Changed> {
+	return send('POST', versionAddress(name, id), { seen });
 }
 
-export async function removePicture(address: string): Promise<void> {
-	await send('DELETE', address, {});
+export async function savePicture(address: string, picture: Blob): Promise<Changed> {
+	return send('PUT', address, picture);
+}
+
+export async function removePicture(address: string): Promise<Changed> {
+	return send('DELETE', address, {});
 }
 
 const recipeAddress = (name: string) => `/api/recipes/${encodeURIComponent(name)}`;
+export const versionAddress = (name: string, id: string) => `/api/versions/${encodeURIComponent(name)}/${id}`;
 
-async function send(method: string, address: string, content: object | Blob): Promise<Response> {
+async function send(method: string, address: string, content: object | Blob): Promise<Changed> {
 	const picture = content instanceof Blob;
 	const answer = await fetch(address, {
 		method,
@@ -91,5 +111,5 @@ async function send(method: string, address: string, content: object | Blob): Pr
 	});
 	if (answer.status === 409) throw new Conflict(await answer.json());
 	if (!answer.ok) throw new Error(`the server answered ${answer.status}`);
-	return answer;
+	return answer.json();
 }

@@ -3,14 +3,14 @@
 	import { goto } from '$app/navigation';
 	import Amounts from './Amounts.svelte';
 	import { Conflict, fileName, saveRecipe, type Stored } from './api.ts';
-	import { change, RECIPES, reload, remove } from './change.ts';
+	import { change, reload } from './change.ts';
 	import { check } from './check.ts';
 	import { draftOf, progressOf } from './device.svelte.ts';
 	import type { Entry } from './entry.ts';
 	import Icon from './Icon.svelte';
 	import { t, type Text } from './language.ts';
 	import { mark, type Kind } from './mark.ts';
-	import { tell, tellNotChanged } from './notice.svelte.ts';
+	import { tell } from './notice.svelte.ts';
 	import { read } from './recipe.ts';
 
 	interface Props {
@@ -150,16 +150,6 @@
 		tell(t('Recipe text copied'));
 	}
 
-	async function removeAll() {
-		try {
-			await remove(recipe!);
-		} catch {
-			return tellNotChanged();
-		}
-		draft.current = null;
-		await goto('/', { invalidate: [RECIPES], replaceState: true });
-	}
-
 	/** From here on, saving replaces what the other person saved. */
 	function settle(choice: 'mine' | 'theirs') {
 		if (choice === 'theirs' && theirs) text = theirs.text;
@@ -242,9 +232,6 @@
 			<button aria-pressed={mode === 'text'} onclick={() => show('text')}>{t('Text')}</button>
 			<hr />
 			<button onclick={copy} aria-label={t('Copy recipe text')}><Icon name="copy" /></button>
-			{#if recipe}
-				<button class="remove" onclick={removeAll} aria-label={t('Delete')}><Icon name="remove" /></button>
-			{/if}
 		</div>
 	{/if}
 </div>
@@ -316,8 +303,7 @@
 	.report p + p {
 		margin-top: 4px;
 	}
-	.missing,
-	.remove {
+	.missing {
 		color: var(--warn);
 	}
 

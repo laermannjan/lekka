@@ -52,6 +52,16 @@ root, as it does when Docker has just created it, it is handed to user 1000. Fil
 their owner, unless Lekka may not write to one: that one is replaced when somebody saves it. Folders inside the
 folder are not read.
 
+### Earlier versions
+
+Before somebody changes or deletes a recipe, Lekka puts what was there aside, with its pictures. For 30 days,
+it can be looked at and brought back: "Earlier versions" is at the end of a recipe, "Deleted recipes" at the end
+of the list. Set `KEEP_DAYS` for another number of days.
+
+They are in the hidden folder `.versions` next to the recipes, as plain files. Each of them takes as much space
+as the recipe with its pictures. This is no backup: it is on the same disk, and it only knows the changes made in
+Lekka.
+
 ### On Unraid
 
 Docker → Add Container, with `ghcr.io/laermannjan/lekka:latest` as the repository. Add these with "Add another Path, Port, Variable", and the three variables of the login if you want one:

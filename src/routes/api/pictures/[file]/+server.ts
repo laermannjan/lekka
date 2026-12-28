@@ -1,5 +1,5 @@
-import { error, json } from '@sveltejs/kit';
-import type { Changed } from '#lib/api.ts';
+import { error } from '@sveltejs/kit';
+import { answer } from '#lib/server/answer.ts';
 import { cookbook } from '#lib/server/setup.ts';
 import type { RequestHandler } from './$types';
 
@@ -12,11 +12,8 @@ export const GET: RequestHandler = ({ params }) => {
 };
 
 export const PUT: RequestHandler = async ({ params, request }) => {
-	cookbook.savePicture(params.file, new Uint8Array(await request.arrayBuffer()));
-	return json({ pictures: cookbook.pictures() } satisfies Changed);
+	const picture = new Uint8Array(await request.arrayBuffer());
+	return answer(() => cookbook.savePicture(params.file, picture));
 };
 
-export const DELETE: RequestHandler = ({ params }) => {
-	cookbook.removePicture(params.file);
-	return json({ pictures: cookbook.pictures() } satisfies Changed);
-};
+export const DELETE: RequestHandler = ({ params }) => answer(() => cookbook.removePicture(params.file));

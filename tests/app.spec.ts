@@ -35,6 +35,10 @@ const follow = (page: Page, name: string | RegExp) => page.getByRole('link', { n
 /** The field of an amount, one of several if several steps use that food */
 const field = (page: Page, food: string) => page.getByRole('textbox', { name: food, exact: true });
 const portions = (page: Page) => page.locator('output');
+const remove = async (page: Page) => {
+	await press(page, 'Delete recipe');
+	await press(page, 'Really delete');
+};
 const text = (page: Page) => page.getByRole('textbox', { name: 'Recipe as text' });
 /** What a phone does when somebody unlocks it */
 const lookAgain = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -60,6 +64,9 @@ test('without signing in, nobody sees or changes a recipe', async ({ playwright,
 			expect((await request.put(address, content)).status()).toBe(401);
 			expect((await request.delete(address, content)).status()).toBe(401);
 		}
+		expect((await request.get(`${api}/versions`)).status()).toBe(401);
+		expect((await request.get(`${api}/versions/Erdkruste/1-a/Erdkruste.jpg`)).status()).toBe(401);
+		expect((await request.post(`${api}/versions/Erdkruste/1-a`, content)).status()).toBe(401);
 	}
 	expect(load('Erdkruste')).toBe(before);
 	expect(existsSync('.test/Erdkruste.jpg')).toBe(true);
@@ -94,7 +101,7 @@ test('from signing in to cooking without a connection', async ({ page, context }
 	await firstStep.check();
 	await press(page, 'Clear ticks');
 	await expect(firstStep).not.toBeChecked();
-	await press(page, 'Undo');
+	await firstStep.check();
 
 	await copied(page);
 	await context.setOffline(true);
@@ -335,8 +342,7 @@ test('pictures from the phone, and where they go when the recipe changes', async
 	await context.setOffline(false);
 
 	// The pictures of a recipe come and go with it
-	await follow(page, 'Edit');
-	await press(page, 'Delete');
+	await remove(page);
 	await expect(page.getByText('Erdkruste deleted')).toBeVisible();
 	expect(pictures()).toEqual([]);
 	await press(page, 'Undo');
@@ -464,14 +470,121 @@ test('writing, losing and getting back a recipe', async ({ page }) => {
 	await amount(page, 'lentils', '200 g');
 	expect(existsSync(file('Lentil Curry'))).toBe(true);
 
-	await follow(page, 'Edit');
-	await press(page, 'Delete');
+	await remove(page);
 	await expect(page.getByRole('link', { name: /Erdkruste/ })).toBeVisible();
 	expect(existsSync(file('Lentil Curry'))).toBe(false);
 
 	await press(page, 'Undo');
 	await expect(page.getByRole('link', { name: /Lentil/ })).toBeVisible();
 	expect(load('Lentil Curry')).toContain('@lentils{200%g} cook.');
+});
+
+test('earlier versions and deleted recipes come back', async ({ page }) => {
+	const original = load('Erdkruste');
+	const rows = page.getByRole('main').getByRole('listitem');
+	await signIn(page, '/recipe/Erdkruste');
+	await expect(page.getByRole('link', { name: 'Earlier versions' })).toBeHidden();
+	await follow(page, 'Edit');
+	await field(page, 'Anstellgut').fill('60');
+	await press(page, 'Save');
+	await amount(page, 'Anstellgut', '60 g');
+	await follow(page, 'Pictures');
+	await press(page, 'Remove');
+	await expect(page.getByText('Picture removed')).toBeVisible();
+	expect(existsSync('.test/Erdkruste.jpg')).toBe(false);
+	await follow(page, 'Back');
+
+	// They are told apart by what is different, and can only be looked at
+	await follow(page, 'Earlier versions');
+	await expect(page.getByRole('heading', { name: 'Earlier versions' })).toBeVisible();
+	await expect(rows).toHaveText([
+		/^\s*today, .*other pictures$/i,
+		/^\s*today, .*50\u00a0g Anstellgut instead of 60\u00a0g, other pictures$/i
+	]);
+	await rows.nth(1).getByRole('link').click();
+	await expect(page.getByText('Different from now: 50\u00a0g Anstellgut')).toBeVisible();
+	const picture = page.getByRole('presentation').first();
+	expect(await picture.evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalWidth))).toBe(
+		1200
+	);
+	await expect(page.getByRole('checkbox')).toHaveCount(0);
+	await expect(page.getByRole('button', { name: /Change amount/ }).first()).toBeDisabled();
+
+	await press(page, 'Restore');
+	await amount(page, 'Anstellgut', '50 g');
+	expect(load('Erdkruste')).toBe(original);
+	expect(existsSync('.test/Erdkruste.jpg')).toBe(true);
+	await press(page, 'Undo');
+	await amount(page, 'Anstellgut', '60 g');
+	expect(existsSync('.test/Erdkruste.jpg')).toBe(false);
+
+	// One tap on the bin deletes nothing, and a tap beside the next button takes the question back
+	await press(page, 'Delete recipe');
+	await page.getByRole('heading', { name: 'Erdkruste' }).click();
+	await expect(page.getByRole('button', { name: 'Really delete' })).toBeHidden();
+	await press(page, 'Delete recipe');
+	await page.getByText('Anstellgut', { exact: true }).first().click();
+	await expect(page.getByRole('button', { name: 'Really delete' })).toBeHidden();
+	await expect(page.getByRole('checkbox', { name: 'Anstellgut' })).not.toBeChecked();
+	expect(existsSync(file('Erdkruste'))).toBe(true);
+
+	await remove(page);
+	await expect(page.getByText('Erdkruste deleted')).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Recipes' })).toBeVisible();
+	await page.reload();
+	await follow(page, 'Deleted recipes');
+	await expect(page.getByRole('heading', { name: 'Deleted recipes' })).toBeVisible();
+	await expect(rows).toHaveText(/Erdkruste.*deleted today, 30 days left/);
+	await rows.getByRole('link').click();
+	await press(page, 'Restore');
+	await amount(page, 'Anstellgut', '60 g');
+	await follow(page, 'Recipes');
+	await expect(page.getByRole('link', { name: /Erdkruste/ })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Deleted recipes' })).toBeHidden();
+});
+
+test('without a connection, what needs the server is grey, and comes back by itself', async ({
+	page,
+	context
+}) => {
+	const original = load('Pfannkuchen');
+	const bin = page.getByRole('button', { name: 'Delete recipe' });
+	await signIn(page, '/recipe/Pfannkuchen');
+	await copied(page);
+	await press(page, /^More$/);
+	await context.setOffline(true);
+	await lookAgain(page);
+	await expect(page.getByText('No connection')).toBeVisible();
+	await expect(bin).toBeDisabled();
+	await expect(page.getByRole('button', { name: 'Set as standard' })).toBeDisabled();
+	await expect(page.getByLabel('Pictures')).not.toHaveAttribute('href');
+	await expect(page.getByRole('button', { name: 'Reset' })).toBeEnabled();
+	await context.setOffline(false);
+	await lookAgain(page);
+	await expect(bin).toBeEnabled();
+
+	// The connection is there, but one answer takes too long. Nothing happens on the phone after that.
+	lose(/^GET .api.recipes/);
+	await lookAgain(page);
+	await expect(bin).toBeDisabled({ timeout: 10_000 });
+	lose(null);
+	await expect(bin).toBeEnabled({ timeout: 15_000 });
+
+	// The recipe is deleted, but nobody hears of it. The next time, that is not an error.
+	lose(/^DELETE/);
+	await remove(page);
+	await expect.poll(() => existsSync(file('Pfannkuchen'))).toBe(false);
+	// A browser may try again by itself, and does not get an answer to that either
+	await expect(async () => {
+		lose(/^DELETE/);
+		await expect(page.getByText('No answer from the server.')).toBeVisible({ timeout: 500 });
+	}).toPass();
+	lose(null);
+	await remove(page);
+	await expect(page.getByText('Pfannkuchen deleted')).toBeVisible();
+	await press(page, 'Undo');
+	await expect(page.getByRole('link', { name: /Pfannkuchen/ })).toBeVisible();
+	expect(load('Pfannkuchen')).toBe(original);
 });
 
 test('nobody is corrected before having written anything', async ({ page }) => {
@@ -590,7 +703,6 @@ test('an app that stays open goes on with the new version after an update', asyn
 	await page.waitForTimeout(3000);
 	expect(await sameStart()).toBe(true);
 
-	await follow(page, 'Edit');
 	const arrived = page.evaluate(
 		() =>
 			new Promise<void>((done) =>
@@ -602,7 +714,7 @@ test('an app that stays open goes on with the new version after an update', asyn
 	await arrived;
 
 	// It waits as long as there is something to take back
-	await press(page, 'Delete');
+	await remove(page);
 	await expect(page.getByRole('link', { name: /Erdkruste/ })).toBeVisible();
 	expect(await sameStart()).toBe(true);
 	await press(page, 'Undo');
@@ -616,8 +728,7 @@ test('taking something back works as soon as there is a connection', async ({ pa
 	const original = load('Pfannkuchen');
 	await signIn(page, '/recipe/Pfannkuchen');
 	await copied(page);
-	await follow(page, 'Edit');
-	await press(page, 'Delete');
+	await remove(page);
 	await expect(page.getByText('Pfannkuchen deleted')).toBeVisible();
 
 	await context.setOffline(true);

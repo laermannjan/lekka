@@ -11,15 +11,19 @@ export const notice: { current: Notice | null } = $state({ current: null });
 
 let timer: ReturnType<typeof setTimeout>;
 
-export function tell(text: string, undo?: Notice['undo'], time = undo ? 9000 : 4000) {
+export function tell(text: string, undo?: Notice['undo']) {
 	clearTimeout(timer);
 	notice.current = { text, undo };
-	timer = setTimeout(() => (notice.current = null), time);
+	timer = setTimeout(() => (notice.current = null), undo ? 9000 : 4000);
 }
 
-/** For changes to a recipe that the server did not take */
-export function tellNotChanged() {
-	tell(t('Not changed. Either there is no connection, or somebody has just changed the recipe.'));
+/**
+ * For a change that did not work. Without an answer, nobody knows whether it did: it may be done, and only
+ * the answer got lost. Asking again does no harm, see Cookbook on the server.
+ */
+export function tellFailed(error: unknown) {
+	if (error instanceof Conflict) tell(t('Not changed, because somebody else has just changed the recipe.'));
+	else tell(t('No answer from the server. Please try again.'));
 }
 
 /** Takes back what the message is about. Without a connection, the button stays until it works. */
@@ -30,7 +34,7 @@ export async function undo() {
 	try {
 		await back?.();
 	} catch (error) {
-		if (error instanceof Conflict) tellNotChanged();
+		if (error instanceof Conflict) tellFailed(error);
 		else notice.current = { text: t('Not taken back yet. Is there a connection?'), undo: back };
 	}
 }

@@ -41,7 +41,32 @@ const GERMAN = {
 	'After {author}': 'Nach {author}',
 	Source: 'Quelle',
 	'Clear ticks': 'Haken entfernen',
-	'Ticks cleared': 'Haken entfernt',
+	'Delete recipe': 'Rezept löschen',
+	'Really delete': 'Wirklich löschen',
+	'{title} deleted': '{title} gelöscht',
+
+	// Earlier versions
+	'Earlier versions': 'Frühere Versionen',
+	'Deleted recipes': 'Gelöschte Rezepte',
+	'on {date}': 'am {date}',
+	'deleted {day}': '{day} gelöscht',
+	'deleted {day}, {days} left': '{day} gelöscht, noch {days}',
+	'Lekka keeps everything for {days}.': 'Lekka hebt alles {days} auf.',
+	'There is nothing here.': 'Hier ist nichts.',
+	'This version does not exist (any more).': 'Diese Version gibt es nicht (mehr).',
+	Restore: 'Wiederherstellen',
+	Restored: 'Wiederhergestellt',
+	'Different from now: {changes}.': 'Anders als jetzt: {changes}.',
+	'“{old}” instead of “{now}”': '„{old}“ statt „{now}“',
+	'for {old} instead of {now}': 'für {old} statt {now}',
+	'{old} {food} instead of {now}': '{old} {food} statt {now}',
+	'another amount of {food}': 'andere Menge {food}',
+	'without {food}': 'ohne {food}',
+	'with step “{step}”': 'mit Schritt „{step}“',
+	'without step “{step}”': 'ohne Schritt „{step}“',
+	'“{step}” in other words': '„{step}“ anders beschrieben',
+	'other pictures': 'andere Bilder',
+	'a small change to the text': 'kleine Änderung am Text',
 
 	// The bar at the bottom
 	'View and tools': 'Ansicht und Werkzeuge',
@@ -51,8 +76,6 @@ const GERMAN = {
 	Text: 'Text',
 	'Copy recipe text': 'Rezepttext kopieren',
 	'Recipe text copied': 'Rezepttext kopiert',
-	Delete: 'Löschen',
-	'{title} deleted': '{title} gelöscht',
 
 	// Changing amounts
 	Makes: 'Rezept ergibt',
@@ -94,8 +117,9 @@ const GERMAN = {
 		'„{name}“ gibt es schon. Gib dem Rezept einen anderen Titel.',
 	'This recipe was deleted in the meantime. Save again to bring it back.':
 		'Das Rezept wurde inzwischen gelöscht. Noch einmal speichern legt es neu an.',
-	'Not changed. Either there is no connection, or somebody has just changed the recipe.':
-		'Nicht geändert. Entweder fehlt die Verbindung, oder jemand hat das Rezept gerade geändert.',
+	'Not changed, because somebody else has just changed the recipe.':
+		'Nicht geändert, denn jemand anderes hat das Rezept gerade geändert.',
+	'No answer from the server. Please try again.': 'Keine Antwort vom Server. Bitte noch einmal versuchen.',
 	'Not taken back yet. Is there a connection?': 'Noch nicht rückgängig. Gibt es eine Verbindung?',
 	'Somebody else has changed this recipe in the meantime.':
 		'Jemand anderes hat dieses Rezept inzwischen geändert.',
