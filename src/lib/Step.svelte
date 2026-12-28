@@ -93,6 +93,14 @@
 	input {
 		margin-top: 2px;
 	}
+	/* In an earlier version, nothing can be ticked */
+	label:has(input:disabled) {
+		grid-template-columns: minmax(0, 1fr);
+		cursor: auto;
+	}
+	input:disabled {
+		display: none;
+	}
 	.done > div {
 		--ink: var(--faded);
 		--dim: var(--faded);

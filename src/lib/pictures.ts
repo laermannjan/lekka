@@ -1,4 +1,4 @@
-import { pictureAddress, removePicture, savePicture, type Pictures } from './api.ts';
+import { pictureAddress, type Pictures } from './api.ts';
 import type { Step } from './recipe.ts';
 
 // A picture is a file next to the recipe, named as Cooklang suggests: "Soup.jpg" shows the finished dish,
@@ -14,12 +14,22 @@ export function numberOf(file: string, recipe: string): number | null {
 	return rest && Number(rest[1] ?? 0);
 }
 
+/** "Soup.4.jpg" belongs to "Soup", unless there is a recipe called "Soup.4". Then it shows that one finished. */
+export function recipeOf(file: string, exists: (name: string) => boolean): string | undefined {
+	const [, whole, part] = file.match(/^((.+?)(?:\.[1-9]\d*)?)\.[^.]+$/) ?? [];
+	return [whole, part].find((name) => name && exists(name));
+}
+
 /** The addresses of all pictures of a recipe, by their number */
-export function picturesOf(recipe: string, pictures: Pictures): Record<number, string> {
+export function picturesOf(
+	recipe: string,
+	pictures: Pictures,
+	address = pictureAddress
+): Record<number, string> {
 	const found: Record<number, string> = {};
 	for (const [file, stamp] of Object.entries(pictures)) {
 		const number = numberOf(file, recipe);
-		if (number !== null) found[number] = pictureAddress(file, stamp);
+		if (number !== null) found[number] = address(file, stamp);
 	}
 	return found;
 }
@@ -46,28 +56,6 @@ export function follow(before: Step[], after: Step[]): (number | null)[] {
 		}
 	}
 	return before.map((step) => found.get(step)?.number ?? null);
-}
-
-/** Fetches pictures that are about to go, and returns what brings them back. */
-export async function rescue(addresses: string[]): Promise<() => Promise<void>> {
-	const pictures = await Promise.all(
-		addresses.map(async (address) => {
-			const answer = await fetch(address);
-			if (!answer.ok) throw new Error(`no picture at ${address}`);
-			return { address, picture: await answer.blob() };
-		})
-	);
-	return async () => {
-		for (const { address, picture } of pictures) await savePicture(address, picture);
-	};
-}
-
-/** Puts a picture in its place, and returns what undoes that. */
-export async function setPicture(recipe: string, number: number, picture: Blob, before?: string) {
-	const address = pictureAddress(number ? `${recipe}.${number}.jpg` : `${recipe}.jpg`);
-	const back = before ? await rescue([before]) : () => removePicture(address);
-	await savePicture(address, picture);
-	return back;
 }
 
 /** Makes a photo as small as a recipe needs it. This also drops where and when it was taken. */

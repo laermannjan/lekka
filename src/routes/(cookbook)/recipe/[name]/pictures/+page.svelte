@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { removePicture } from '#lib/api.ts';
-	import { reload } from '#lib/change.ts';
+	import { pictureAddress, removePicture, savePicture, type Changed } from '#lib/api.ts';
+	import { reload, restore } from '#lib/change.ts';
 	import Icon from '#lib/Icon.svelte';
 	import { t } from '#lib/language.ts';
-	import { tell, tellNotChanged } from '#lib/notice.svelte.ts';
-	import { rescue, setPicture, shrink } from '#lib/pictures.ts';
+	import { tell, tellFailed } from '#lib/notice.svelte.ts';
+	import { shrink } from '#lib/pictures.ts';
 	import Roll from '#lib/Roll.svelte';
 
 	/** Adds and removes pictures of the finished dish and of the steps. */
@@ -25,30 +25,22 @@
 		busy = number;
 		const picture = await shrink(photo).catch(() => null);
 		if (picture) {
-			await change(t('Picture added'), () => setPicture(entry.name, number, picture, entry.pictures[number]));
+			const file = number ? `${entry.name}.${number}.jpg` : `${entry.name}.jpg`;
+			await change(t('Picture added'), savePicture(pictureAddress(file), picture));
 		} else {
 			tell(t('This picture cannot be read.'));
 		}
 		busy = null;
 	}
 
-	function remove(number: number) {
-		const address = entry.pictures[number];
-		change(t('Picture removed'), async () => {
-			const back = await rescue([address]);
-			await removePicture(address);
-			return back;
-		});
-	}
-
-	/** `make` changes something and returns what undoes it. */
-	async function change(message: string, make: () => Promise<() => Promise<void>>) {
+	async function change(message: string, done: Promise<Changed>) {
+		const { name, version } = entry;
 		try {
-			const back = await make();
+			const { versions } = await done;
 			await reload();
-			tell(message, () => back().then(reload));
-		} catch {
-			tellNotChanged();
+			tell(message, () => restore(name, versions[name], version));
+		} catch (error) {
+			tellFailed(error);
 		}
 	}
 </script>
@@ -87,7 +79,12 @@
 						/>
 					</label>
 					{#if entry.pictures[number]}
-						<button class="small" onclick={() => remove(number)}>{t('Remove')}</button>
+						<button
+							class="small"
+							onclick={() => change(t('Picture removed'), removePicture(entry.pictures[number]))}
+						>
+							{t('Remove')}
+						</button>
 					{/if}
 				</li>
 			{/each}

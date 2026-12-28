@@ -24,7 +24,8 @@
 
 <svelte:document onvisibilitychange={keep} />
 
-<div class="roll" bind:this={roll}>
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (an iPhone reports taps on mere text only inside of something that listens, and a tap beside a field or button puts it away) -->
+<div class="roll" bind:this={roll} onclickcapture={() => {}}>
 	{@render children()}
 </div>
 

@@ -16,6 +16,8 @@ services:
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       # Or OIDC_CLIENT_SECRET_FILE, the path of a mounted file that holds it
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      # For how many days earlier versions and deleted recipes can be brought back, 30 if it is empty
+      KEEP_DAYS: ${KEEP_DAYS:-}
       # Lekka runs as whoever owns the recipe folder. Set these only if it should be somebody else.
       PUID: ${PUID:-}
       PGID: ${PGID:-}

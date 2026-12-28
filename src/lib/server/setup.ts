@@ -4,7 +4,7 @@ import * as env from '$app/env/private';
 import { Cookbook } from './cookbook.ts';
 import { hasLogin, Login } from './login.ts';
 
-export const cookbook = new Cookbook(env.RECIPES);
+export const cookbook = new Cookbook(env.RECIPES, env.KEEP_DAYS);
 
 const file = env.OIDC_CLIENT_SECRET_FILE;
 const client = {
