@@ -7,12 +7,19 @@ import { connect, createServer, type Socket } from 'node:net';
  */
 let lost: RegExp | null = null;
 const waiting = new Set<Socket>();
+/** Or to break off an answer after its first few words */
+let broken: RegExp | null = null;
+const breaking = new Set<Socket>();
 
 /** `requests` matches the first line of those that get no answer, such as "GET /api/recipes HTTP/1.1". */
 export function lose(requests: RegExp | null) {
 	lost = requests;
 	for (const socket of waiting) socket.destroy();
 	waiting.clear();
+}
+
+export function cut(requests: RegExp | null) {
+	broken = requests;
 }
 
 /** Whether there is a newer Lekka. To a browser, that is a service worker with other contents. */
@@ -38,10 +45,14 @@ export const network = createServer((browser) => {
 		const request = data.toString('latin1').split('\r\n')[0];
 		if (newer && request.startsWith('GET /service-worker.js')) return browser.write(newerWorker());
 		if (lost?.test(request)) waiting.add(browser);
+		if (broken?.test(request)) breaking.add(browser);
 		server.write(data);
 	});
 	server.on('data', (data) => {
-		if (!waiting.has(browser)) browser.write(data);
+		if (breaking.delete(browser)) {
+			const words = data.indexOf('\r\n\r\n') + 14;
+			browser.write(data.slice(0, words), () => browser.destroy());
+		} else if (!waiting.has(browser)) browser.write(data);
 	});
 	browser.on('close', () => server.destroy()).on('error', () => {});
 	server.on('close', () => waiting.has(browser) || browser.destroy()).on('error', () => {});

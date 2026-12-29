@@ -120,6 +120,7 @@ const GERMAN = {
 	'Not changed, because somebody else has just changed the recipe.':
 		'Nicht geändert, denn jemand anderes hat das Rezept gerade geändert.',
 	'No answer from the server. Please try again.': 'Keine Antwort vom Server. Bitte noch einmal versuchen.',
+	'Please sign in again.': 'Bitte neu anmelden.',
 	'Not taken back yet. Is there a connection?': 'Noch nicht rückgängig. Gibt es eine Verbindung?',
 	'Somebody else has changed this recipe in the meantime.':
 		'Jemand anderes hat dieses Rezept inzwischen geändert.',

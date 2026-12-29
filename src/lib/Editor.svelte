@@ -10,7 +10,7 @@
 	import Icon from './Icon.svelte';
 	import { t, type Text } from './language.ts';
 	import { mark, type Kind } from './mark.ts';
-	import { tell } from './notice.svelte.ts';
+	import { tell, tellFailed } from './notice.svelte.ts';
 	import { read } from './recipe.ts';
 
 	interface Props {
@@ -117,7 +117,7 @@
 			if (draft.current === sent) draft.current = null;
 		} catch (error) {
 			if (!(error instanceof Conflict)) {
-				tell(t('Not saved. Is there a connection? The text stays on this device.'));
+				tellFailed(error, t('Not saved. Is there a connection? The text stays on this device.'));
 			} else if (!base) {
 				tell(t('“{name}” already exists. Please choose another title.', { name: file }));
 			} else if (error.current) {

@@ -47,10 +47,8 @@ async function start() {
 		if (name !== APP && name !== COPIES) await caches.delete(name);
 	}
 	await self.clients.claim();
-	// The page that is open now has fetched its recipes before there was anybody here to copy them
-	const copies = await caches.open(COPIES);
-	await copies.add(EVERYTHING).catch(() => {});
-	await dropOldPictures(copies);
+	// Nothing here may ask the server: until this is done, no page gets anything, not even from here
+	await dropOldPictures(await caches.open(COPIES));
 }
 
 async function dropOldPictures(copies: Cache) {
@@ -87,7 +85,11 @@ async function fresh(event: FetchEvent): Promise<Response> {
 	const copies = await caches.open(COPIES);
 	const answer = fetch(event.request).then(async (response) => {
 		if (response.status >= 500) throw new Error('the server is not well');
-		if (response.ok) await keep(copies, event.request, response.clone());
+		if (response.ok) {
+			// This fails if the connection dropped halfway
+			await response.clone().json();
+			await keep(copies, event.request, response.clone());
+		}
 		return response;
 	});
 	event.waitUntil(answer.catch(() => {}));

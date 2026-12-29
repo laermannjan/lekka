@@ -56,7 +56,8 @@ export class Cookbook {
 			if (!file.endsWith('.cook') || file.startsWith('.')) continue;
 			try {
 				const recipe = this.read(basename(file, '.cook'));
-				if (recipe) recipes.push(recipe);
+				if (!recipe) throw new Error('a link that leads nowhere');
+				recipes.push(recipe);
 			} catch (error) {
 				console.error(`Cannot read ${file}:`, error);
 				unreadable.push(file);
@@ -228,7 +229,14 @@ export class Cookbook {
 		const before = statSync(path, { throwIfNoEntry: false });
 		if (before && before.uid !== process.getuid?.() && writable(path)) {
 			// Only a file that is written in place keeps its owner
-			writeFileSync(path, data, { flush: true });
+			const old = readFileSync(path);
+			try {
+				writeFileSync(path, data, { flush: true });
+			} catch (error) {
+				// The disk is full, but there was space for this
+				writeFileSync(path, old, { flush: true });
+				throw error;
+			}
 		} else {
 			this.#replace(path, (draft) => {
 				writeFileSync(draft, data, { flush: true });
@@ -273,8 +281,12 @@ function picturesIn(folder: string): Pictures {
 	const pictures: Pictures = {};
 	for (const file of readdirSync(folder)) {
 		if (!typeOf(file) || file.startsWith('.')) continue;
-		const stats = statSync(join(folder, file), { throwIfNoEntry: false });
-		if (stats?.isFile()) pictures[file] = `${Math.round(stats.mtimeMs)}-${stats.size}`;
+		try {
+			const stats = statSync(join(folder, file));
+			if (stats.isFile()) pictures[file] = `${Math.round(stats.mtimeMs)}-${stats.size}`;
+		} catch {
+			// A link that leads nowhere, or in a circle
+		}
 	}
 	return pictures;
 }

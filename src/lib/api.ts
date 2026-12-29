@@ -68,6 +68,14 @@ export class Conflict extends Error {
 	}
 }
 
+/** The sign-in has run out. The page leaves for a new one, and comes back to where it was. */
+export class SignedOut extends Error {}
+
+/** `page` is where to go afterwards. */
+export function signInAddress({ pathname, search }: URL | Location): string {
+	return `/sign-in?target=${encodeURIComponent(pathname + search)}`;
+}
+
 /**
  * `seen` is the version the changes are based on, null for a new recipe. `steps` says where each step of
  * that version is now, null if it is gone, for the pictures to follow.
@@ -110,6 +118,10 @@ async function send(method: string, address: string, content: object | Blob): Pr
 		signal: AbortSignal.timeout(picture ? 60_000 : 20_000)
 	});
 	if (answer.status === 409) throw new Conflict(await answer.json());
+	if (answer.status === 401) {
+		location.href = signInAddress(location);
+		throw new SignedOut();
+	}
 	if (!answer.ok) throw new Error(`the server answered ${answer.status}`);
 	return answer.json();
 }

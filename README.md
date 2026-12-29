@@ -49,8 +49,8 @@ the address.
 
 Lekka runs as whoever owns the recipe folder, or as `PUID` and `PGID` if they are set. If the folder belongs to
 root, as it does when Docker has just created it, it is handed to user 1000. Files that are already there keep
-their owner, unless Lekka may not write to one: that one is replaced when somebody saves it. Folders inside the
-folder are not read.
+their owner, unless Lekka may not write to one: that one is replaced when somebody saves it. The group of the
+folder may change what Lekka writes, for example over a network share. Folders inside the folder are not read.
 
 ### Earlier versions
 

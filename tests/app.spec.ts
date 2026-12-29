@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { SignJWT } from 'jose';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { lose, network, release } from './network.ts';
+import { cut, lose, network, release } from './network.ts';
 
 const file = (name: string) => `.test/${name}.cook`;
 const load = (name: string) => readFileSync(file(name), 'utf8');
@@ -10,6 +10,7 @@ test.beforeAll(() => new Promise<void>((done) => network.listen(4180, done)));
 test.afterAll(() => void network.close());
 test.beforeEach(() => {
 	lose(null);
+	cut(null);
 	release(false);
 	rmSync('.test', { recursive: true, force: true });
 	cpSync('tests/recipes', '.test', { recursive: true });
@@ -431,6 +432,14 @@ test('everybody decides how a recipe looks', async ({ page }) => {
 test.describe('without a copy on the device', () => {
 	test.use({ serviceWorkers: 'block' });
 
+	test('nobody is told to be signed out when that did not work', async ({ page }) => {
+		await signIn(page, '/settings');
+		await page.route('/sign-out', (route) => route.fulfill({ status: 500 }));
+		await press(page, 'Sign out');
+		await expect(page.getByText('Not signed out.')).toBeVisible();
+		expect((await page.request.get('/api/recipes')).status()).toBe(200);
+	});
+
 	test('a recipe stays on the screen when the connection drops', async ({ page, context }) => {
 		await signIn(page, '/recipe/Erdkruste');
 		const step = page.getByRole('checkbox', { name: /Vorteig ansetzen/ });
@@ -442,7 +451,55 @@ test.describe('without a copy on the device', () => {
 		await context.setOffline(false);
 		await expect(page.getByText('No connection')).toBeHidden();
 		await expect(step).toBeChecked();
+
+		cut(/^GET .api.recipes /);
+		await lookAgain(page);
+		await expect(page.getByText('No connection')).toBeVisible();
+		await expect(step).toBeChecked();
 	});
+});
+
+test('half an answer does not count', async ({ page }) => {
+	await signIn(page, '/recipe/Erdkruste');
+	await copied(page);
+	const title = page.getByRole('heading', { name: 'Erdkruste', level: 1 });
+	cut(/^GET .api.(recipes|versions) /);
+	await lookAgain(page);
+	await expect(page.getByText('No connection')).toBeVisible();
+	await expect(title).toBeVisible();
+	await page.reload();
+	await expect(page.getByText('No connection')).toBeVisible();
+	await expect(title).toBeVisible();
+	await page.goto('/deleted');
+	await expect(page.getByText('Lekka cannot be reached right now.')).toBeVisible();
+	await page.goBack();
+
+	cut(null);
+	await lookAgain(page);
+	await expect(page.getByText('No connection')).toBeHidden();
+	await expect(title).toBeVisible();
+});
+
+test('whoever has to sign in again goes on where they were', async ({ page, context }) => {
+	const again = async () => {
+		await context.clearCookies({ name: 'person' });
+		const [request] = await Promise.all([
+			page.waitForRequest((request) => request.url().includes('/sign-in?target=')),
+			press(page, /^(Save|Really delete)$/)
+		]);
+		return new URL(request.url()).searchParams.get('target');
+	};
+	await signIn(page, '/recipe/Pfannkuchen/edit');
+	await field(page, 'Milch').fill('400');
+	expect(await again()).toBe('/recipe/Pfannkuchen/edit');
+	await expect(field(page, 'Milch')).toHaveValue('400');
+	await press(page, 'Save');
+	await amount(page, 'Milch', '400 ml');
+	expect(load('Pfannkuchen')).toContain('@Milch{400%ml}');
+
+	await press(page, 'Delete recipe');
+	expect(await again()).toBe('/recipe/Pfannkuchen');
+	await amount(page, 'Milch', '400 ml');
 });
 
 test('two people change the same recipe', async ({ page }) => {
@@ -820,6 +877,25 @@ test('an app that stays open goes on with the new version after an update', asyn
 	await page.waitForEvent('load');
 	await expect(page.getByRole('heading', { name: 'Pfannkuchen', level: 1 })).toBeVisible();
 	expect(await sameStart()).toBe(false);
+});
+
+test('a new version starts right away, even if the server takes long', async ({ page }) => {
+	await signIn(page);
+	await copied(page);
+	release(true);
+	lose(/^GET .api.recipes /);
+	await page.evaluate(async () => {
+		const registration = (await navigator.serviceWorker.getRegistration())!;
+		await registration.update();
+		const worker = registration.installing ?? registration.waiting ?? registration.active!;
+		await new Promise<void>((done) => {
+			const look = () => worker.state.startsWith('activat') && done();
+			worker.addEventListener('statechange', look);
+			look();
+		});
+	});
+	await page.goto('/recipe/Pfannkuchen');
+	await expect(page.getByRole('heading', { name: 'Pfannkuchen', level: 1 })).toBeVisible({ timeout: 3000 });
 });
 
 test('taking something back works as soon as there is a connection', async ({ page, context }) => {

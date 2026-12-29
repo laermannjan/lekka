@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {
+import fs, {
 	chmodSync,
 	existsSync,
 	mkdirSync,
@@ -8,8 +8,10 @@ import {
 	readFileSync,
 	rmSync,
 	statSync,
+	symlinkSync,
 	writeFileSync
 } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, mock, test } from 'node:test';
@@ -42,13 +44,17 @@ test('files that others put into the folder are part of the cookbook', () => {
 
 test('one unreadable file does not hide the others', () => {
 	mkdirSync(join(folder, 'Ordner.cook'));
+	symlinkSync('/nowhere.cook', join(folder, 'Weg.cook'));
+	symlinkSync('/nowhere.jpg', join(folder, 'Weg.jpg'));
+	symlinkSync('Kreis.jpg', join(folder, 'Kreis.jpg'));
 	cookbook.save('Suppe', 'Kochen.', null);
+	assert.deepEqual(cookbook.pictures(), {});
 	const { recipes, unreadable } = cookbook.list();
 	assert.deepEqual(
 		recipes.map(({ name }) => name),
 		['Suppe']
 	);
-	assert.deepEqual(unreadable, ['Ordner.cook']);
+	assert.deepEqual(unreadable.sort(), ['Ordner.cook', 'Weg.cook']);
 });
 
 test('an old file from Windows keeps its umlauts', () => {
@@ -65,6 +71,23 @@ test('saving leaves the permissions of a file alone', () => {
 	chmodSync(path, 0o664);
 	cookbook.save('Suppe', 'neu', version);
 	assert.equal(statSync(path).mode & 0o777, 0o664);
+});
+
+test('a full disk leaves the old recipe, also in a file of somebody else', (context) => {
+	const { version } = cookbook.save('Suppe', 'alt', null);
+	const path = join(folder, 'Suppe.cook');
+	context.mock.method(process as { getuid(): number }, 'getuid', () => statSync(path).uid + 1);
+	const write = fs.writeFileSync;
+	const full = context.mock.method(fs, 'writeFileSync', (file: string, text: string) => {
+		write(file, text.slice(0, 2));
+		if (text.length > 3) throw new Error('ENOSPC');
+		write(file, text);
+	});
+	syncBuiltinESMExports();
+	assert.throws(() => cookbook.save('Suppe', 'viel zu lang', version), /ENOSPC/);
+	full.mock.restore();
+	syncBuiltinESMExports();
+	assert.equal(readFileSync(path, 'utf8'), 'alt');
 });
 
 test('nobody overwrites or deletes what somebody else changed in the meantime', () => {
