@@ -432,6 +432,14 @@ test('everybody decides how a recipe looks', async ({ page }) => {
 test.describe('without a copy on the device', () => {
 	test.use({ serviceWorkers: 'block' });
 
+	test('nobody is told to be signed out when that did not work', async ({ page }) => {
+		await signIn(page, '/settings');
+		await page.route('/sign-out', (route) => route.fulfill({ status: 500 }));
+		await press(page, 'Sign out');
+		await expect(page.getByText('Not signed out.')).toBeVisible();
+		expect((await page.request.get('/api/recipes')).status()).toBe(200);
+	});
+
 	test('a recipe stays on the screen when the connection drops', async ({ page, context }) => {
 		await signIn(page, '/recipe/Erdkruste');
 		const step = page.getByRole('checkbox', { name: /Vorteig ansetzen/ });
@@ -932,9 +940,6 @@ test('ticks and amounts last for 60 hours', async ({ page }) => {
 test('signing out leaves no recipes behind', async ({ page }) => {
 	await signIn(page, '/settings');
 	await copied(page);
-	await page.route('/sign-out', (route) => route.fulfill({ status: 500 }), { times: 1 });
-	await press(page, 'Sign out');
-	await expect(page.getByText('Not signed out.')).toBeVisible();
 	await press(page, 'Sign out');
 	await expect(page.getByRole('heading', { name: 'Signed out' })).toBeVisible();
 	expect((await page.request.get('/api/recipes')).status()).toBe(401);
