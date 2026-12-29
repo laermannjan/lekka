@@ -13,6 +13,11 @@
 	$effect(() => {
 		const { look, size, palette, accent } = settings.current;
 		Object.assign(document.documentElement.dataset, { look, size, palette, accent });
+		// The bar of the phone, above the page. There is one line for a light phone and one for a dark one.
+		for (const bar of document.querySelectorAll<HTMLMetaElement>('meta[name=theme-color]')) {
+			const dark = look === 'auto' ? bar.media.includes('dark') : look === 'dark';
+			bar.content = dark ? '#191919' : '#ffffff';
+		}
 	});
 
 	onMount(() => void reload());

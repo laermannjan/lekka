@@ -30,8 +30,9 @@ export function keepUpToDate() {
 	});
 	document.addEventListener('visibilitychange', look);
 	afterNavigate(look);
-	beforeNavigate(({ to, willUnload }) => {
-		// A message would be lost, and with it the way to take something back
-		if (outdated && to && !willUnload && !notice.current) location.href = to.url.href;
+	beforeNavigate(({ from, to, willUnload }) => {
+		// A message would be lost, and with it the way to take something back. Leaving an editor brings one.
+		const writing = /\/(new|edit)$/.test(from?.route.id ?? '');
+		if (outdated && to && !willUnload && !notice.current && !writing) location.href = to.url.href;
 	});
 }

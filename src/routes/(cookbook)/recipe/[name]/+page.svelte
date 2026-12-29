@@ -29,7 +29,7 @@
 	const converted = $derived(factor !== 1 || text !== entry.text);
 	const fewer = $derived(lessPortions(recipe.servings));
 
-	let brief = $state(settings.current.open === 'brief');
+	const brief = $derived(progress.current.brief ?? settings.current.open === 'brief');
 	let list = $state<HTMLElement>()!;
 	/** Whether somebody has tapped the bin, and the button that really deletes is there */
 	let asking = $state(false);
@@ -86,7 +86,7 @@
 		const items = [...list.children];
 		const reading = items.find((item) => item.getBoundingClientRect().bottom > innerHeight / 3);
 		const before = reading?.getBoundingClientRect().top ?? innerHeight;
-		brief = short;
+		update({ brief: short });
 		await settled();
 		if (before >= innerHeight) return;
 		list.closest('.roll')!.scrollTop += reading!.getBoundingClientRect().top - before;
@@ -153,6 +153,12 @@
 				<a class="link" href={recipe.source} rel="noreferrer" target="_blank">
 					{recipe.author ? t('After {author}', { author: recipe.author }) : t('Source')}
 				</a>
+			{:else if recipe.source || recipe.author}
+				<span class="quiet">
+					{[recipe.author && t('After {author}', { author: recipe.author }), recipe.source]
+						.filter(Boolean)
+						.join(', ')}
+				</span>
 			{/if}
 			{#if foods.length + steps.length}
 				<button class="small" onclick={() => update({ foods: [], steps: [] })}>{t('Clear ticks')}</button>

@@ -1,6 +1,11 @@
+<script module lang="ts">
+	/** Whoever comes back from a recipe still finds what they were searching for. */
+	let query = $state('');
+</script>
+
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { draftOf, opened, progressOf } from '#lib/device.svelte.ts';
+	import { draftOf, opened, progressOf, type Draft } from '#lib/device.svelte.ts';
 	import type { Entry } from '#lib/entry.ts';
 	import Icon from '#lib/Icon.svelte';
 	import { t } from '#lib/language.ts';
@@ -9,8 +14,6 @@
 	import { search } from '#lib/search.ts';
 
 	let { data } = $props();
-
-	let query = $state('');
 
 	/** Recently opened first, then by name */
 	const sorted = $derived(
@@ -38,16 +41,24 @@
 		const text = event.clipboardData?.getData('text/plain').trim() ?? '';
 		if (!text.includes('\n')) return;
 		event.preventDefault();
+		begin({ text: `${text}\n`, base: null });
+		goto('/new');
+	}
+
+	/** Starts a new recipe, even if there is one that could not be saved or was interrupted. */
+	function begin(recipe: Draft | null) {
 		const draft = draftOf(null);
 		const before = draft.current;
-		draft.current = { text: `${text}\n`, base: null };
-		goto('/new');
+		draft.current = recipe;
+		query = '';
 		if (!before) return;
 		tell(t('The unfinished recipe was replaced'), () => {
 			draft.current = before;
 			return goto('/new');
 		});
 	}
+
+	const stay = (event: PointerEvent) => event.preventDefault();
 
 	/** An iPhone would move the whole page to show the field, but that is about to be at the top anyway. */
 	function focus(event: TouchEvent & { currentTarget: HTMLInputElement }) {
@@ -84,7 +95,7 @@
 			{/each}
 			{#if query.trim()}
 				<li>
-					<a href="/new?title={encodeURIComponent(query.trim())}">
+					<a href="/new?title={encodeURIComponent(query.trim())}" onclick={() => begin(null)}>
 						<span class="tile"><Icon name="plus" /></span>
 						<strong>{t('New recipe “{title}”', { title: query.trim() })}</strong>
 					</a>
@@ -103,6 +114,7 @@
 	</main>
 </Roll>
 
+<!-- Pressing a button must not close the keyboard, because then the bar would move away from under the finger -->
 <div class="dock float" role="search">
 	<label>
 		<Icon name="search" />
@@ -116,8 +128,13 @@
 			autocomplete="off"
 			enterkeyhint="search"
 		/>
+		{#if query}
+			<button onpointerdown={stay} onclick={() => (query = '')} aria-label={t('Clear the search')}>
+				<Icon name="close" />
+			</button>
+		{/if}
 	</label>
-	<a class="main" href="/new" aria-label={t('New recipe')}><Icon name="plus" /></a>
+	<a class="main" href="/new" onpointerdown={stay} aria-label={t('New recipe')}><Icon name="plus" /></a>
 </div>
 
 <style>
@@ -184,7 +201,6 @@
 	}
 	.quiet {
 		margin-top: 20px;
-		overflow-wrap: break-word;
 	}
 
 	.dock {
@@ -215,6 +231,17 @@
 		color: var(--ink);
 		appearance: none;
 		outline: 0;
+	}
+	/* There is a button of our own, because not every browser has one */
+	input::-webkit-search-cancel-button {
+		display: none;
+	}
+	label button {
+		flex: none;
+		display: grid;
+		place-content: center;
+		width: 40px;
+		height: 44px;
 	}
 	input::placeholder {
 		color: var(--soft);

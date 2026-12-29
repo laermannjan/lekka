@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { SignJWT } from 'jose';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { cut, lose, network, release } from './network.ts';
+import { cut, hold, lose, network, release } from './network.ts';
 
 const file = (name: string) => `.test/${name}.cook`;
 const load = (name: string) => readFileSync(file(name), 'utf8');
@@ -11,6 +11,7 @@ test.afterAll(() => void network.close());
 test.beforeEach(() => {
 	lose(null);
 	cut(null);
+	hold(null);
 	release(false);
 	rmSync('.test', { recursive: true, force: true });
 	cpSync('tests/recipes', '.test', { recursive: true });
@@ -456,6 +457,7 @@ test('everybody decides how a recipe looks', async ({ page }) => {
 	await page.goto('/recipe/Pfannkuchen');
 	expect(await colorOf('Milch')).not.toBe(milk);
 
+	await press(page, 'Full text');
 	const step = page.getByRole('main').getByRole('listitem').first();
 	const lines = () => step.locator('.text').evaluate((text) => getComputedStyle(text).textDecorationLine);
 	await step.getByRole('checkbox').check();
@@ -782,6 +784,143 @@ test('dropped changes come back, whatever editor is open by then', async ({ page
 	await follow(page, 'Edit');
 	await press(page, 'Cancel');
 	await expect(page.getByText('Changes dropped')).toBeHidden();
+});
+
+test('leaving an editor drops what was typed, unless it could not be saved', async ({ page, context }) => {
+	const milk = field(page, 'Milch');
+	const dropped = page.getByText('Changes dropped');
+	await signIn(page);
+	await copied(page);
+	await follow(page, /Pfannkuchen/);
+	await follow(page, 'Edit');
+	await milk.fill('400');
+	await page.goBack();
+	await expect(dropped).toBeVisible();
+	await follow(page, 'Edit');
+	await expect(milk).toHaveValue('250');
+	await press(page, 'Undo');
+	await expect(milk).toHaveValue('400');
+
+	// Without a connection it waits, however somebody leaves
+	await context.setOffline(true);
+	await press(page, 'Save');
+	await expect(page.getByText('The text stays on this device.')).toBeVisible();
+	await press(page, 'Cancel');
+	await amount(page, 'Milch', '250 ml');
+	await expect(dropped).toBeHidden();
+	await follow(page, 'Edit');
+	await expect(milk).toHaveValue('400');
+	await page.goBack();
+	await follow(page, 'Edit');
+	await expect(milk).toHaveValue('400');
+
+	// The cross gives it up in the end
+	await press(page, 'Cancel');
+	await expect(dropped).toBeVisible();
+	await follow(page, 'Edit');
+	await expect(milk).toHaveValue('250');
+	expect(load('Pfannkuchen')).toContain('@Milch{250%ml}');
+});
+
+test('saving leads back to the recipe, but only whoever is still there', async ({ page }) => {
+	const title = (name: string) => page.getByRole('heading', { name, level: 1 });
+	await signIn(page);
+	await follow(page, /Pfannkuchen/);
+	await follow(page, 'Edit');
+	await field(page, 'Milch').fill('300');
+	await press(page, 'Save');
+	await amount(page, 'Milch', '300 ml');
+	await page.goBack();
+	await expect(title('Recipes')).toBeVisible();
+
+	await follow(page, /Pfannkuchen/);
+	await follow(page, 'Edit');
+	await field(page, 'Milch').fill('400');
+	hold(/^PUT /);
+	await press(page, 'Save');
+	await page.goBack();
+	await follow(page, 'Recipes');
+	await follow(page, /Erdkruste/);
+	await expect(title('Erdkruste')).toBeVisible();
+	hold(null);
+	await expect(page.getByText('Saved')).toBeVisible();
+	await expect(title('Erdkruste')).toBeVisible();
+	expect(load('Pfannkuchen')).toContain('@Milch{400%ml}');
+	await follow(page, 'Recipes');
+	await follow(page, /Pfannkuchen/);
+	await follow(page, 'Edit');
+	await press(page, 'Cancel');
+	await expect(page.getByText('Changes dropped')).toBeHidden();
+	await expect(title('Pfannkuchen')).toBeVisible();
+});
+
+test('a new recipe from the search has that title, whatever was there before', async ({ page }) => {
+	const search = page.getByRole('searchbox');
+	await signIn(page, '/new');
+	await text(page).fill('---\ntitle: Linsencurry\n---\n\n@Linsen{200%g} kochen.');
+	await page.goto('/');
+	await search.fill('Nudeln: schnell');
+	await follow(page, /New recipe “/);
+	await expect(text(page)).toHaveValue(/^---\ntitle: Nudeln schnell\n/);
+	await press(page, 'Undo');
+	await expect(text(page)).toHaveValue(/Linsencurry/);
+
+	// A colon typed by hand
+	await text(page).fill('---\ntitle: Linsen: rot\nservings: 4\n---\n\n@Linsen{200%g} kochen.');
+	await text(page).blur();
+	await expect(page.getByText('“title: Linsen: rot” cannot be read. There is one colon')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+	await press(page, 'Cancel');
+	await expect(search).toHaveValue('');
+	await follow(page, 'New recipe');
+	await expect(text(page)).toHaveValue(/^---\ntitle: \n/);
+});
+
+test('the search is still there after looking at a recipe', async ({ page }) => {
+	const search = page.getByRole('searchbox');
+	const recipes = page.getByRole('main').getByRole('listitem');
+	writeFileSync(file('Omas Abendtee'), '@Tee{2%TL} ziehen lassen.\n');
+	await signIn(page);
+	await search.fill('quark');
+	await follow(page, /Roggenquarkbrot/);
+	await expect(page.getByRole('heading', { name: 'Roggenquarkbrot', level: 1 })).toBeVisible();
+	await page.goBack();
+	await expect(search).toHaveValue('quark');
+	await expect(recipes).toHaveCount(2);
+	await search.click();
+	await press(page, 'Clear the search');
+	await expect(search).toBeFocused();
+	await search.fill('abendtee');
+	await expect(recipes.first()).toHaveText(/Omas Abendtee/);
+
+	// One tap is enough, although the bar is at the top while somebody types
+	const plus = (await page.getByRole('link', { name: 'New recipe', exact: true }).boundingBox())!;
+	await page.mouse.click(plus.x + plus.width / 2, plus.y + plus.height / 2);
+	await expect(text(page)).toBeVisible();
+});
+
+test('small things on the page of a recipe', async ({ page }) => {
+	writeFileSync(
+		file('Brot'),
+		'---\ntitle: Brot\nauthor: Lutz\nsource: Brotbuch, S. 12\n---\n\n@Mehl{1%kg}.\n'
+	);
+	await signIn(page, '/recipe/Brot');
+	await expect(page.getByText('After Lutz, Brotbuch, S. 12')).toBeVisible();
+	await press(page, 'In short');
+	await page.reload();
+	await expect(page.getByRole('button', { name: 'In short' })).toHaveAttribute('aria-pressed', 'true');
+
+	const bars = () =>
+		page
+			.locator('meta[name=theme-color]')
+			.evaluateAll((bars: HTMLMetaElement[]) => bars.map(({ content }) => content).join());
+	expect(await bars()).toBe('#ffffff,#191919');
+	await follow(page, 'Appearance');
+	await page.getByText('Dark', { exact: true }).click();
+	expect(await bars()).toBe('#191919,#191919');
+	await page.getByText('Automatic', { exact: true }).click();
+	expect(await bars()).toBe('#ffffff,#191919');
 });
 
 test('an open editor shows what is new, as long as nothing was typed in it', async ({ page, context }) => {

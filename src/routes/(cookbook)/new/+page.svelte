@@ -3,8 +3,11 @@
 	import Editor from '#lib/Editor.svelte';
 	import { t } from '#lib/language.ts';
 
+	// A second colon would make everything between the dashes unreadable
+	const title = (page.url.searchParams.get('title') ?? '').replace(/:(?=\s|$)/g, '');
+
 	const template = `---
-title: ${page.url.searchParams.get('title') ?? ''}
+title: ${title}
 servings: 4
 portion: ${t('serving')}, ${t('servings')}
 tags: []

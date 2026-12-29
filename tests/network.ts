@@ -10,6 +10,9 @@ const waiting = new Set<Socket>();
 /** Or to break off an answer after its first few words */
 let broken: RegExp | null = null;
 const breaking = new Set<Socket>();
+/** Or to keep an answer to itself for a while */
+let slow: RegExp | null = null;
+const held = new Map<Socket, (string | Buffer)[]>();
 
 /** `requests` matches the first line of those that get no answer, such as "GET /api/recipes HTTP/1.1". */
 export function lose(requests: RegExp | null) {
@@ -20,6 +23,14 @@ export function lose(requests: RegExp | null) {
 
 export function cut(requests: RegExp | null) {
 	broken = requests;
+}
+
+/** With null, everything that was held arrives. */
+export function hold(requests: RegExp | null) {
+	slow = requests;
+	if (slow) return;
+	for (const [browser, answer] of held) for (const data of answer) browser.write(data);
+	held.clear();
 }
 
 /** Whether there is a newer Lekka. To a browser, that is a service worker with other contents. */
@@ -46,10 +57,12 @@ export const network = createServer((browser) => {
 		if (newer && request.startsWith('GET /service-worker.js')) return browser.write(newerWorker());
 		if (lost?.test(request)) waiting.add(browser);
 		if (broken?.test(request)) breaking.add(browser);
+		if (slow?.test(request)) held.set(browser, []);
 		server.write(data);
 	});
 	server.on('data', (data) => {
-		if (breaking.delete(browser)) {
+		if (held.has(browser)) held.get(browser)!.push(data);
+		else if (breaking.delete(browser)) {
 			const words = data.indexOf('\r\n\r\n') + 14;
 			browser.write(data.slice(0, words), () => browser.destroy());
 		} else if (!waiting.has(browser)) browser.write(data);
