@@ -36,6 +36,8 @@ export function check(recipe: Recipe): Problems {
 
 /** What the parser complains about, and what helps */
 const HELP: [RegExp, Text][] = [
+	[/mapping values/, 'There is one colon too many.'],
+	[/YAML/, 'Between the dashes at the top, each line has to look like “title: Potato soup”.'],
 	[/timer/, 'After ~ there has to be a time, such as ~{10%min}. For “about”, write “approx.”'],
 	[/name|empty alias/, 'There has to be a name after @ and #, such as @salt{} or #pot{}.'],
 	[/quantity|zero/, 'The amount between { and } is no number.'],

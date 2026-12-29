@@ -39,6 +39,7 @@ const GERMAN = {
 	'Full text': 'Ausführlich',
 	'In short': 'Kurz',
 	'After {author}': 'Nach {author}',
+	'Clear the search': 'Suche leeren',
 	Source: 'Quelle',
 	'Clear ticks': 'Haken entfernen',
 	'Delete recipe': 'Rezept löschen',
@@ -128,6 +129,9 @@ const GERMAN = {
 	'Take the other version': 'Die andere Fassung nehmen',
 
 	// What to look at while writing
+	'There is one colon too many.': 'Dort ist ein Doppelpunkt zu viel.',
+	'Between the dashes at the top, each line has to look like “title: Potato soup”.':
+		'Zwischen den Strichen ganz oben muss jede Zeile aussehen wie „title: Kartoffelsuppe“.',
 	'This text cannot be read.': 'Dieser Text lässt sich nicht lesen.',
 	'“{words}” cannot be read.': '„{words}“ lässt sich nicht lesen.',
 	'After ~ there has to be a time, such as ~{10%min}. For “about”, write “approx.”':

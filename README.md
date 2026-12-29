@@ -40,8 +40,15 @@ provider of your own and not one that is open to all.
 
 ### The address
 
-Lekka needs an https address, because browsers offer neither the offline copy nor a lasting sign-in without
-one. `tailscale serve` or any other proxy in front of it is enough. Lekka learns its address from the
+Lekka needs an https address. That is a rule of the browsers, not of Lekka. Without one, recipes can still be
+read and changed, but these things do not work:
+
+- recipes without a connection
+- a lasting sign-in
+- a screen that stays on while cooking
+- "Copy recipe text"
+
+`tailscale serve` or any other proxy in front of it is enough. Lekka learns its address from the
 `X-Forwarded-Proto` and `X-Forwarded-Host` headers of that proxy. If yours does not send them, set `ORIGIN` to
 the address.
 

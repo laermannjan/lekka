@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { goto } from '$app/navigation';
+	import { onDestroy, onMount } from 'svelte';
+	import { afterNavigate, goto } from '$app/navigation';
 	import Amounts from './Amounts.svelte';
 	import { Conflict, fileName, saveRecipe, type Stored } from './api.ts';
 	import { change, reload } from './change.ts';
@@ -32,23 +32,33 @@
 		['note', 'Note']
 	];
 
-	// What was typed survives closing the app, until it is saved or given up. There is no other copy of it.
+	// What was typed survives closing the app. There is no other copy of it.
 	// svelte-ignore state_referenced_locally
 	const draft = draftOf(name);
+	// svelte-ignore state_referenced_locally
+	const address = name === null ? '/new' : `/recipe/${encodeURIComponent(name)}/edit`;
 	// One by one, because these stay the same when Lekka asks for news and there are none
 	const known = $derived(recipe?.name);
-	const saved = $derived(recipe?.text ?? template);
+	const written = $derived(recipe?.text ?? template);
 	const version = $derived(recipe?.version);
 	/** What to see as long as nobody has typed anything */
 	const start = $derived<Draft>({
-		text: saved,
-		base: known && version ? { name: known, text: saved, version } : null
+		text: written,
+		base: known && version ? { name: known, text: written, version } : null
 	});
 	const { text, base } = $derived(draft.current ?? start);
 
 	/** What somebody else saved in the meantime */
 	let theirs = $state.raw<Stored | null>(null);
 	let saving = $state(false);
+	let saved = false;
+	/** Whether saving did not work, so that the text has to wait here */
+	let failed = false;
+	/** Whether somebody still looks at this editor. Saving may take longer than that. */
+	let here = true;
+	/** The page somebody came from */
+	let before: string | undefined;
+	afterNavigate(({ from }) => (before = from?.url.pathname));
 	/** Whether an amount is no number at the moment */
 	let wrong = $state(false);
 	let field = $state<HTMLTextAreaElement>()!;
@@ -78,7 +88,7 @@
 	const count = (number: number, one: Text, many: Text) => `${number} ${t(number === 1 ? one : many)}`;
 
 	function write(text: string) {
-		draft.current = { text, base };
+		draft.current = { ...draft.current, text, base };
 	}
 
 	/** The keyboard makes the text lower. The line somebody has tapped stays in sight. */
@@ -114,11 +124,15 @@
 				await reload();
 				tell(t('Saved'));
 			}
-			await goto(`/recipe/${encodeURIComponent(file)}`, { replaceState: true });
-			// On a slow connection, somebody may have gone on writing in another editor
-			if (draft.current === sent) draft.current = null;
+			saved = true;
+			if (here) await leave(`/recipe/${encodeURIComponent(file)}`);
+			// Somebody may have gone on writing in another editor
+			else if (draft.current === sent) draft.current = null;
 		} catch (error) {
-			if (!(error instanceof Conflict)) {
+			const conflict = error instanceof Conflict;
+			if (!conflict || !here) {
+				failed = true;
+				if (draft.current) draft.current = { ...draft.current, unsaved: true };
 				tellFailed(error, t('Not saved. Is there a connection? The text stays on this device.'));
 			} else if (!base) {
 				tell(t('“{name}” already exists. Please choose another title.', { name: file }));
@@ -133,18 +147,30 @@
 		}
 	}
 
-	async function cancel() {
+	/** Goes to a page without leaving the editor behind on the way back. */
+	async function leave(page: string) {
+		if (page === before) history.back();
+		else await goto(page, { replaceState: true });
+	}
+
+	function cancel() {
+		// This also gives up a text that could not be saved some time ago
+		if (draft.current && !failed) draft.current = { ...draft.current, unsaved: false };
+		return leave(recipe ? `/recipe/${encodeURIComponent(recipe.name)}` : '/');
+	}
+
+	// Whoever leaves, in whatever way, drops what is not saved, and can take that back
+	onDestroy(() => {
+		here = false;
 		const given = draft.current;
-		const page = name === null ? '/new' : `/recipe/${encodeURIComponent(name)}/edit`;
-		const changed = text !== (base?.text ?? template);
-		await goto(recipe ? `/recipe/${encodeURIComponent(recipe.name)}` : '/', { replaceState: true });
+		if (!given || (!saved && (saving || given.unsaved))) return;
 		draft.current = null;
-		if (!changed) return;
+		if (saved || given.text === (given.base?.text ?? template)) return;
 		tell(t('Changes dropped'), () => {
 			draft.current = given;
-			return goto(page);
+			return goto(address);
 		});
-	}
+	});
 
 	async function copy() {
 		await navigator.clipboard.writeText(text);

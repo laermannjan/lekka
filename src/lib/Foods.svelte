@@ -160,6 +160,9 @@
 		font-size: var(--label);
 		cursor: pointer;
 	}
+	.name {
+		hyphens: auto;
+	}
 	small {
 		grid-column: 2 / 4;
 		display: flex;

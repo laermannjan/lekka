@@ -211,6 +211,19 @@ test('a text with a mistake says where it is, and what helps', () => {
 	assert.equal(hint('Bei ~ 180 °C ~{10%min} an @ und # vorbei.'), '');
 });
 
+test('a mistake in the head says so, instead of losing the title and the servings', () => {
+	const hint = (head: string) => check(read(`---\n${head}\n---\n\n@Mehl{1%kg} sieben.`)).missing.join();
+	assert.equal(
+		hint('servings: 4\ntitle: Nudeln: schnell'),
+		'“title: Nudeln: schnell” cannot be read. There is one colon too many.'
+	);
+	assert.match(hint('title: Nudeln\r\nsource: Kochbuch: Seite 3\r'), /^“source: Kochbuch: Seite 3” .* colon/);
+	assert.match(hint('title: Nudeln\ntags: [schnell'), /each line has to look like/);
+	assert.match(hint('title: Nudeln\ntitle: Pasta'), /each line has to look like/);
+	assert.equal(hint('title: 10:30 Uhr\nsource: https://example.com/a'), '');
+	assert.equal(hint('title: "Nudeln: schnell"'), '');
+});
+
 test('any number of unreadable texts does not spoil the next', () => {
 	for (let i = 0; i < 1000; i++) assert.ok(read(`Etwa ~${i} min kochen.`).broken);
 	assert.deepEqual(shown('@Mehl{200%g}'), { Mehl: '200 g' });

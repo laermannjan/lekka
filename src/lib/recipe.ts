@@ -107,10 +107,13 @@ export function read(text: string, factor = 1): Recipe {
 	};
 	try {
 		text = withPoints(text);
-		recipe.broken = findBroken(text);
+		recipe.broken = findBroken(text, complaint(text));
 		if (recipe.broken) return recipe;
 		// The head comes from the text as written, because the parser would round the servings
-		const [written] = parser.parse(text);
+		const [written, report] = parser.parse(text);
+		// With a mistake in the head, the parser leaves out all of it, and nobody knows for how many the recipe is
+		recipe.broken = findBroken(text, report.match(IN_THE_HEAD));
+		if (recipe.broken) return recipe;
 		readHead(recipe, written, factor);
 		readSteps(recipe, factor === 1 ? written : parser.parse(text, factor)[0], factor !== 1);
 	} catch {
@@ -126,16 +129,18 @@ export function withPoints(text: string): string {
 	return text.replace(/\{[=\d.,/\s–-]+[%}]/g, (amount) => amount.replace(/(\d),(?=\d)/g, '$1.'));
 }
 
-/** What the parser says about a text it cannot read: the cause, and the number of the line */
-const ERROR = /Error:<\/span> (.*)\n[^]*?^\s*(\d+) │/m;
-const complaint = (text: string) => checker.parse_ast(text, true).error.match(ERROR);
+/** The parser names the cause and, below it, the number of the line. */
+const IN_A_STEP = /Error:<\/span> (.*)\n[^]*?^\s*(\d+) │/m;
+const IN_THE_HEAD = /(Invalid YAML.*)\n[^]*?^\s*(\d+) │/m;
 
 /**
- * Reading a text with a mistake, such as "@{2}" or "~10 min", crashes the parser, and after some hundred
+ * Reading a step with a mistake, such as "@{2}" or "~10 min", crashes the parser, and after some hundred
  * times it reads nothing any more. So this asks for the mistakes before, which does no harm.
  */
-function findBroken(text: string): Broken | null {
-	const [, cause, number] = complaint(text) ?? [];
+const complaint = (text: string) => checker.parse_ast(text, true).error.match(IN_A_STEP);
+
+function findBroken(text: string, found: RegExpMatchArray | null): Broken | null {
+	const [, cause, number] = found ?? [];
 	if (!cause) return null;
 	const line = text.split('\n')[Number(number) - 1].trim();
 	const sentences = line.split(/(?<=[.!?]) /);

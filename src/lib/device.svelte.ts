@@ -60,6 +60,8 @@ export interface Progress {
 	servings: number | null;
 	/** See Conversion. Missing in what was remembered before there was such a thing. */
 	chosen?: Conversion['chosen'];
+	/** Whether to show it in short, if somebody has said so for this recipe */
+	brief?: boolean;
 	/** The keys of the foods and steps that are ticked off */
 	foods: string[];
 	steps: string[];
@@ -72,10 +74,14 @@ export function progressOf(name: string): Remembered<Progress> {
 	return new Remembered(`progress/${name}`, { servings: null, chosen: {}, foods: [], steps: [] }, COOKING);
 }
 
-/** A recipe that was being written, and the one it started from. That is null for a new recipe. */
+/**
+ * A recipe that is being written, and the one it started from. That is null for a new recipe. It is only here
+ * in case Lekka gets closed: whoever leaves the editor drops it, unless it could not be saved.
+ */
 export interface Draft {
 	text: string;
 	base: Stored | null;
+	unsaved?: boolean;
 }
 
 const drafts = new Map<string, Remembered<Draft | null>>();
