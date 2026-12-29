@@ -1,11 +1,7 @@
-# Lizenz
+# License
 
-Dieses Projekt steht unter der **GNU Affero General Public License, Version 3
-oder später** (`AGPL-3.0-or-later`).
+This project is licensed under the **GNU Affero General Public License, version 3 or later**
+(`AGPL-3.0-or-later`). The full text is in [LICENSE](LICENSE).
 
-Der vollständige Lizenztext gehört als Datei `LICENSE` ins Repository und ist
-unter https://www.gnu.org/licenses/agpl-3.0.txt zu beziehen.
-
-Die AGPL ist hier bewusst gewählt: Lekka ist als Dienst betreibbar, und die
-AGPL sorgt dafür, dass Änderungen an einer öffentlich betriebenen Instanz auch
-öffentlich verfügbar bleiben.
+The AGPL is a deliberate choice. Lekka can be run as a service, and the AGPL makes sure that whoever offers a
+changed version to others also gives them the changes.

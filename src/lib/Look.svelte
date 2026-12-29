@@ -75,7 +75,7 @@
 
 		{#if !joined}
 			<fieldset>
-				<legend>{t('Colour')}: {t(COLORS[style.color])}</legend>
+				<legend class="quiet">{t('Colour')}: {t(COLORS[style.color])}</legend>
 				<div class="colors">
 					{#each colors as color (color)}
 						<label>
@@ -129,17 +129,6 @@
 		font-style: italic;
 	}
 
-	fieldset {
-		margin: 0;
-		padding: 0;
-		border: 0;
-	}
-	legend {
-		margin-bottom: 8px;
-		padding: 0;
-		color: var(--soft);
-		font-size: 15px;
-	}
 	/* Two without a colour, then the others in the order of the rainbow */
 	.colors {
 		display: grid;

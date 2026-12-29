@@ -220,15 +220,6 @@
 		outline: 1.5px dashed color-mix(in srgb, var(--accent) 60%, transparent);
 		outline-offset: 1px;
 	}
-	fieldset {
-		margin: 0;
-		padding: 0;
-		border: 0;
-	}
-	legend {
-		margin-bottom: 8px;
-		padding: 0;
-	}
 	label {
 		position: relative;
 		display: flex;

@@ -27,7 +27,7 @@ const SIGNS: Record<string, string> = { '½': '1/2', '¼': '1/4', '¾': '3/4', '
 const CURSOR = '\0';
 
 /** Turns the selected words into a step, a food and so on. "200 g lentils" becomes "@lentils{200%g}". */
-export function mark(kind: Kind, text: string, from: number, to: number): Edit {
+export function insert(kind: Kind, text: string, from: number, to: number): Edit {
 	const words = text.slice(from, to).trim();
 	const [, number, unit, name] = plain(words).match(MEASURED) ?? [, '', '', words];
 	const amount = (number ?? '').replaceAll(',', '.').replace(/\s*[-–]\s*/, '-') + (unit ? `%${unit}` : '');

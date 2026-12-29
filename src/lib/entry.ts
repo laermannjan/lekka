@@ -12,8 +12,13 @@ export interface Entry extends Stored {
 	picture: string;
 }
 
+/** The recipes of the last time, by their text */
+let known = new Map<string, Recipe>();
+
 /** `pictures` is missing in what a device has kept from an earlier version of Lekka. */
 export function entries({ recipes, pictures = {} }: Everything): Entry[] {
+	// Every look at the server brings all recipes, and nearly all of them are as they were
+	known = new Map(recipes.map(({ text }) => [text, known.get(text) ?? read(text)]));
 	const names = new Set(recipes.map(({ name }) => name));
 	const own: Record<string, Pictures> = {};
 	for (const [file, stamp] of Object.entries(pictures)) {
@@ -21,7 +26,7 @@ export function entries({ recipes, pictures = {} }: Everything): Entry[] {
 		if (name) (own[name] ??= {})[file] = stamp;
 	}
 	return recipes.map((stored) => {
-		const recipe = read(stored.text);
+		const recipe = known.get(stored.text)!;
 		const { title, image } = recipe;
 		const shown = picturesOf(stored.name, own[stored.name] ?? {});
 		const named = /^https?:/.test(image) ? image : pictures[image] && pictureAddress(image, pictures[image]);
