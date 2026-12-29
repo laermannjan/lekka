@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { lessPortions, morePortions, show, showPortions } from './amount.ts';
+import { lessPortions, morePortions, readAmount, show, showPortions } from './amount.ts';
 import { check } from './check.ts';
 import { highlight } from './highlight.ts';
 import { factorFor, read, type Recipe } from './recipe.ts';
@@ -94,14 +94,38 @@ test('amounts read like in a cookbook, at any size', () => {
 		['333.3%g', '333 g', '667 g'],
 		['7.3%g', '7.5 g', '14.5 g'],
 		['40-60%g', '40–60 g', '80–120 g'],
+		['0.2%Liter', '0.2 Liter', '0.4 Liter'],
+		['0.35%L', '0.35 L', '0.7 L'],
+		['1.25%dl', '1.25 dl', '2.5 dl'],
+		['0.4%Kilo', '0.4 Kilo', '0.8 Kilo'],
+		['12.5%Gramm', '12.5 Gramm', '25 Gramm'],
+		['0-1', '0–1', '0–2'],
+		['1,5%kg', '1.5 kg', '3 kg'],
+		['1,5-2,5 %kg', '1.5–2.5 kg', '3–5 kg'],
+		['=1,5%kg', '1.5 kg', '1.5 kg'],
+		['1.000%g', '1 g', '2 g'],
 		['=1', '1', '1'],
 		['etwas', '', '']
 	];
 	for (const [written, once, twice] of cases) {
 		assert.deepEqual([shown(`@x{${written}}`).x, shown(`@x{${written}}`, 2).x], [once, twice], written);
 	}
-	const { parts } = read('~{1 1/2%h}').steps[0];
-	assert.deepEqual(parts, [{ kind: 'timer', text: '1½\u00a0h' }]);
+	for (const time of ['1 1/2%h', '1,5%h']) {
+		assert.deepEqual(read(`~{${time}}`).steps[0].parts, [{ kind: 'timer', text: '1½\u00a0h' }]);
+	}
+});
+
+test('a tiny amount never becomes nothing', () => {
+	const text = '@Hefe{0.1%g} und @Safran{1/8%TL}';
+	assert.deepEqual(shown(text, 1 / 4), { Hefe: '0.025 g', Safran: '< ⅛ TL' });
+	assert.deepEqual(shown(text, 1 / 1000), { Hefe: '0.0001 g', Safran: '< ⅛ TL' });
+});
+
+test('an amount that Lekka cannot convert says so', () => {
+	const states = (factor?: number) => read('@Mehl{20g}(gesiebt) @Salz{etwas}', factor).foods;
+	const state = (factor?: number) => states(factor).map(({ uses }) => uses[0].state);
+	assert.deepEqual(state(), ['20g, gesiebt', 'etwas']);
+	assert.deepEqual(state(2), ['20g, not converted, gesiebt', 'etwas']);
 });
 
 test('a recipe by somebody who does not know Lekka', () => {
@@ -199,19 +223,21 @@ test('the example recipes are fine, and typical mistakes are named', () => {
 	const problems = (text: string) => check(read(`---\ntitle: X\nservings: 1\n---\n${text}`)).advice;
 	assert.equal(check(read('')).missing.length, 2);
 	assert.match(problems('~{5%min} braten, ~{10%min} ruhen.')[0], /several times/);
-	for (const amount of ['1,5%kg', '200g', '½%TL']) {
+	for (const amount of ['1,5kg', '200g', '½%TL']) {
 		assert.match(problems(`@Mehl{${amount}}`)[0], /Mehl will not be converted/, amount);
 	}
 	assert.deepEqual(problems('@Salz{etwas} in @Wasser{}(50 °C) lösen.'), []);
 });
 
 test('temperatures and durations stand out in running text', () => {
-	const found = highlight('Bei 20-22 °C, dann 60-70 min. 3 mittlere Zwiebeln, 2 hacken.').filter(
-		({ kind }) => kind !== 'text'
-	);
+	const found = highlight(
+		'Bei 20-22 °C, dann 60-70 min, 1,5 h oder 1.5-2.5 h. 3 mittlere Zwiebeln, 2 hacken.'
+	).filter(({ kind }) => kind !== 'text');
 	assert.deepEqual(found, [
 		{ kind: 'heat', text: '20–22\u00a0°C' },
-		{ kind: 'time', text: '60–70\u00a0min' }
+		{ kind: 'time', text: '60–70\u00a0min' },
+		{ kind: 'time', text: '1,5\u00a0h' },
+		{ kind: 'time', text: '1.5–2.5\u00a0h' }
 	]);
 });
 
@@ -227,4 +253,17 @@ test('portions go up and down in steps that somebody would eat', () => {
 	assert.deepEqual([morePortions(0.8), lessPortions(0.8)], [1, 0.5]);
 	assert.deepEqual([morePortions(2.6), lessPortions(2.6)], [3, 2]);
 	assert.equal(morePortions(3 - 1e-9), 4);
+});
+
+test('a field takes a number or a range, with a point or a comma', () => {
+	const read = (typed: string) => {
+		const amount = readAmount(typed, 'g');
+		return amount && [amount.low, amount.high];
+	};
+	assert.deepEqual(read('1,5'), [1.5, 1.5]);
+	assert.deepEqual(read(' 1.5 – 2,5 '), [1.5, 2.5]);
+	assert.deepEqual(read('580-600'), [580, 600]);
+	assert.deepEqual(read('0–1'), [0, 1]);
+	for (const typed of ['', '0', '0–0', '700–600', '1–2–3', '-5', '5-', 'viel'])
+		assert.equal(read(typed), null, typed);
 });

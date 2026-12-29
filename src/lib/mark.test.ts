@@ -25,6 +25,19 @@ test('selected words become what the button says', () => {
 	assert.equal(press('tool', 'in a [large pan]'), 'in a #large pan{}|');
 	assert.equal(press('step', 'Cook.\n\n[Serve]'), 'Cook.\n\n== Serve ==\n\n|');
 	assert.equal(press('note', 'Cook. [Freezes well.]'), 'Cook.\n\n> Freezes well.|');
+	assert.equal(press('food', '[1 Liter Milch]'), '@Milch{1%Liter}|');
+	assert.equal(press('food', '[2 Päckchen Vanillezucker]'), '@Vanillezucker{2%Päckchen}|');
+	assert.equal(press('food', '[1 KG Mehl]'), '@Mehl{1%KG}|');
+	assert.equal(press('food', '[4 Gurken]'), '@Gurken{4}|');
+	assert.equal(press('time', '[1,5 h]'), '~{1.5%h}|');
+});
+
+test('a note takes only what was selected', () => {
+	const rest = '> Not long.|\n\nAdd @eggs{3}.';
+	assert.equal(press('note', 'Mix. [Not long.] Add @eggs{3}.'), `Mix.\n\n${rest}`);
+	assert.equal(press('note', '[Not long.]\nAdd @eggs{3}.'), rest);
+	assert.equal(press('note', '[Not long.]\n\nAdd @eggs{3}.'), rest);
+	assert.equal(press('note', '[Not long.]\n'), '> Not long.|\n');
 });
 
 test('with nothing selected, the cursor waits where something is missing', () => {

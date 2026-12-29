@@ -8,7 +8,9 @@ export interface Amount {
 }
 
 /** Shown as a number (285 g). Everything else is shown as a fraction (1½ tbsp). */
-const METRIC = ['mg', 'g', 'kg', 'ml', 'cl', 'l'];
+const SMALL = /^(mg|g|gramm|grams?|ml|milliliter|cl)$/i;
+const LARGE = /^(kg|kilo|kilos|kilogramm|kilograms?|dl|deziliter|l|liter|lit(er|re)s?)$/i;
+const metric = (unit: string) => SMALL.test(unit) || LARGE.test(unit);
 
 const FRACTIONS: [number, string][] = [
 	[0, ''],
@@ -33,16 +35,22 @@ export function tidy({ low, high, unit }: Amount): Amount {
 
 function round(value: number, unit: string): number {
 	let parts = 100;
-	if (unit === 'kg' || unit === 'l') parts = 1000;
-	else if (METRIC.includes(unit)) parts = value >= 20 ? 1 : value >= 2 ? 2 : 10;
+	if (LARGE.test(unit)) parts = 1000;
+	else if (SMALL.test(unit)) parts = value >= 20 ? 1 : value >= 2 ? 2 : 10;
+	// Little is not nothing: a quarter of 0.1 g is 0.025 g
+	if (value * parts < 10) return Number(value.toPrecision(2));
 	return Math.round(value * parts) / parts;
 }
 
 export function show(amount: Amount): string {
-	const { low, high, unit } = tidy(amount);
-	const number = METRIC.includes(unit) ? showNumber : fraction;
+	const { unit } = amount;
+	return showNumbers(tidy(amount), metric(unit) ? showNumber : fraction) + (unit && `\u00a0${unit}`);
+}
+
+/** What stands in a field: "285" or "580–600" */
+export function showNumbers({ low, high }: Amount, number = showNumber): string {
 	const [from, to] = [number(low), number(high)];
-	return (from === to ? from : `${from}–${to}`) + (unit && `\u00a0${unit}`);
+	return from === to ? from : `${from}–${to}`;
 }
 
 /** How many portions: "1½", but "0.8" if a food decided how much it is */
@@ -53,8 +61,13 @@ export function showPortions(count: number): string {
 }
 
 export function showNumber(value: number): string {
-	const text = String(Math.round(value * 1000) / 1000);
+	const text = String(shorten(value));
 	return language === 'de' ? text.replace('.', ',') : text;
+}
+
+/** Three digits behind the point are enough, but something never becomes nothing. */
+export function shorten(value: number): number {
+	return Number(value.toFixed(3)) || Number(value.toPrecision(2));
 }
 
 /** Reads what somebody typed, "1,5" as well as "1.5". Null unless it is a number above zero. */
@@ -63,10 +76,12 @@ export function readNumber(typed: string): number | null {
 	return value > 0 && Number.isFinite(value) ? value : null;
 }
 
-/** Reads an amount from one field, or a range from two. Null unless it makes sense. */
-export function readAmount([from, to = from]: string[], unit: string): Amount | null {
-	const [low, high] = [readNumber(from), readNumber(to)];
-	return low && high && low <= high ? { low, high, unit } : null;
+/** Reads "285" or "580–600". Null unless it makes sense. */
+export function readAmount(typed: string, unit: string): Amount | null {
+	const [from, to = from, ...more] = typed.split(/[-–]/);
+	const high = readNumber(to);
+	const low = high && from.trim() === '0' ? 0 : readNumber(from);
+	return low !== null && high && low <= high && !more.length ? { low, high, unit } : null;
 }
 
 /** Nobody eats 1.75 portions. From 2 on, they go up one by one. */
@@ -84,6 +99,7 @@ export function lessPortions(count: number): number | null {
 }
 
 function fraction(value: number): string {
+	if (!value) return '0';
 	if (value < 0.1) return '< ⅛';
 	const whole = Math.floor(value + 1e-9);
 	const rest = value - whole;

@@ -3,7 +3,7 @@ export interface Words {
 	text: string;
 }
 
-const NUMBER = String.raw`\d+(?:–\d+)?`;
+const NUMBER = String.raw`\d+(?:[.,]\d+)?(?:–\d+(?:[.,]\d+)?)?`;
 const MARKED = new RegExp(`(${NUMBER}[ \u00a0](?:°C|h|min)(?!\\p{L}))`, 'u');
 
 /** Finds temperatures and durations in running text. */

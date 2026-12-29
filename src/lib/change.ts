@@ -1,6 +1,6 @@
 import { invalidate } from '$app/navigation';
 import { removeRecipe, restoreRecipe, saveRecipe } from './api.ts';
-import { draftOf, progressOf } from './device.svelte.ts';
+import { draftOf, progressOf, type Progress } from './device.svelte.ts';
 import type { Entry } from './entry.ts';
 import { t } from './language.ts';
 import { tell } from './notice.svelte.ts';
@@ -23,17 +23,17 @@ export async function change(
 	{ asWritten = false } = {}
 ) {
 	if (text === before) return tell(message);
-	const { servings } = progressOf(name).current;
+	const { servings, chosen } = progressOf(name).current;
 	const steps = follow(read(before).steps, read(text).steps);
 	const saved = await saveRecipe(name, text, version, steps);
-	if (asWritten) showFor(name, null);
+	if (asWritten) cook(name, { servings: null, chosen: {} });
 	await reload();
 
 	const gone = steps.some((now, index) => !now && pictures[index + 1]);
 	const all = gone ? `${message}. ${t('The pictures of removed steps are gone as well.')}` : message;
 	tell(all, async () => {
 		await restoreRecipe(name, saved.versions[name], saved.version!);
-		if (asWritten) showFor(name, servings);
+		if (asWritten) cook(name, { servings, chosen });
 		await reload();
 	});
 }
@@ -53,7 +53,7 @@ export async function restore(name: string, id: string, seen: string | null) {
 	return restored;
 }
 
-function showFor(name: string, servings: number | null) {
+function cook(name: string, amounts: Pick<Progress, 'servings' | 'chosen'>) {
 	const progress = progressOf(name);
-	progress.current = { ...progress.current, servings };
+	progress.current = { ...progress.current, ...amounts };
 }

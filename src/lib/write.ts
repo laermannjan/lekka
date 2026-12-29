@@ -1,6 +1,6 @@
 import { Parser } from '@cooklang/cooklang';
-import { tidy, type Amount } from './amount.ts';
-import { mentions, read, SERVINGS } from './recipe.ts';
+import { shorten, tidy, type Amount } from './amount.ts';
+import { mentions, read, SERVINGS, withPoints } from './recipe.ts';
 
 // Changes amounts in the text of a recipe. Everything else stays as somebody wrote it, to the letter.
 
@@ -8,17 +8,25 @@ const parser = new Parser();
 
 /** Makes an amount of the whole recipe the one it is written for. */
 export function scaleText(text: string, factor: number): string {
+	if (factor === 1) return text;
 	const scaled = read(text, factor);
 	const amounts = mentions(scaled.steps, 'food').map(({ amount }) => amount && tidy(amount));
 	return changeServings(changeAmounts(text, amounts), scaled.servings);
 }
 
-/** Changes how much the recipe makes, but none of its amounts. */
+/** "4", "1.5", "4-6" */
+const COUNT = /\d+([.,]\d+)?(\s*[-–]\s*\d+([.,]\d+)?)?/;
+
+/** Changes how much the recipe makes, but none of its amounts. "12 rolls" become "24 rolls". */
 export function changeServings(text: string, servings: number): string {
-	const value = round(servings);
+	const value = String(shorten(servings));
 	for (const name of SERVINGS) {
-		const line = new RegExp(`^((?:>>\\s*)?${name}\\s*:).*$`, 'm');
-		if (line.test(text)) return text.replace(line, `$1 ${value}`);
+		const line = new RegExp(`^((?:>>\\s*)?${name}\\s*:)(.*)$`, 'm');
+		if (!line.test(text)) continue;
+		return text.replace(
+			line,
+			(_, start, words) => start + (COUNT.test(words) ? words.replace(COUNT, value) : ` ${value}`)
+		);
 	}
 	const head = /^---\r?\n/;
 	if (head.test(text)) return text.replace(head, `$&servings: ${value}\n`);
@@ -58,7 +66,7 @@ interface Place {
 function find(text: string): (Place | null)[] {
 	const places: (Place | null)[] = [];
 	// JSON.parse visits every part of what the parser understood, in the order of the text
-	JSON.parse(parser.parse_ast(text, true).value, (part, value) => {
+	JSON.parse(parser.parse_ast(withPoints(text), true).value, (part, value) => {
 		if (part !== 'Ingredient') return value;
 		const { quantity } = value.inner;
 		places.push(quantity && { ...quantity.span, fixed: !!quantity.inner.value.scaling_lock });
@@ -67,10 +75,6 @@ function find(text: string): (Place | null)[] {
 }
 
 function written({ low, high, unit }: Amount): string {
-	const [from, to] = [round(low), round(high)];
+	const [from, to] = [shorten(low), shorten(high)];
 	return (from === to ? `${from}` : `${from}-${to}`) + (unit && `%${unit}`);
-}
-
-function round(value: number): number {
-	return Number(value.toFixed(3));
 }

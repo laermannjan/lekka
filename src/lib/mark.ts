@@ -12,12 +12,14 @@ export interface Edit {
 /** "3", "1.5", "1/2", "1 1/2" */
 const NUMBER = String.raw`(?:\d+ )?\d+(?:[.,]\d+|/\d+)?`;
 const UNIT =
-	'mg|g|kg|ml|cl|l|tsp|tbsp|cups?|pinch|bunch|cloves?|cans?|TL|EL|Prisen?|Bund|Zehen?|Dosen?|' +
+	'mg|g|gramm|grams?|kg|kilos?|kilogramm|ml|milliliter|cl|dl|l|liters?|litres?|' +
+	'tsp|tbsp|cups?|pinch|bunch|cloves?|cans?|slices?|' +
+	'TL|EL|Prisen?|Messerspitzen?|Bund|Zehen?|Dosen?|Päckchen|Packung|Packungen|Becher|Tassen?|Scheiben?|Stück|' +
 	'min|minutes?|Minuten?|h|hours?|Stunden?';
 /** "200 g lentils", "40-60 ml water", "3 eggs", "15 min" */
 const MEASURED = new RegExp(
 	`^(${NUMBER}(?:\\s*[-–]\\s*${NUMBER})?)\\s*(?:(${UNIT})(?!\\p{L}))?\\s*(.*)$`,
-	'su'
+	'isu'
 );
 const SIGNS: Record<string, string> = { '½': '1/2', '¼': '1/4', '¾': '3/4', '⅓': '1/3', '⅔': '2/3' };
 
@@ -40,16 +42,23 @@ export function mark(kind: Kind, text: string, from: number, to: number): Edit {
 
 	const before = text.slice(0, from);
 	let gap = '';
+	let rest = '';
 	if (kind === 'step' || kind === 'note') {
 		// These start a paragraph of their own
 		from = before.trimEnd().length;
 		gap = from ? '\n\n' : '';
+		// Without an empty line behind it, a note would go on to the end of the paragraph
+		const after = text.slice(to);
+		if (kind === 'note' && after.trim() && !/^[^\S\n]*\n[^\S\n]*\n/.test(after)) {
+			to += after.length - after.trimStart().length;
+			rest = '\n\n';
+		}
 	} else if (!words && /\S$/.test(before)) {
 		gap = ' ';
 	}
 
 	const cursor = marked.includes(CURSOR) ? marked.indexOf(CURSOR) : marked.length;
-	return { from, to, text: gap + marked.replace(CURSOR, ''), cursor: from + gap.length + cursor };
+	return { from, to, text: gap + marked.replace(CURSOR, '') + rest, cursor: from + gap.length + cursor };
 }
 
 /** "1½" as Cooklang writes it: "1 1/2" */

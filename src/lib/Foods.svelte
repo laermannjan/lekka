@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { flushSync } from 'svelte';
-	import { readAmount, readNumber, show, showNumber, tidy } from './amount.ts';
+	import { readNumber, show, showNumbers, tidy } from './amount.ts';
 	import Icon from './Icon.svelte';
 	import { raise, touch } from './keyboard.ts';
 	import { t } from './language.ts';
@@ -12,24 +12,24 @@
 		steps: Step[];
 		/** The keys of the foods that are ticked off */
 		done: string[];
-		/** Somebody has this much of a food, and everything else shall follow. For a range, one end counts. */
-		onscale: (food: Food, amount: number, end: 'low' | 'high') => void;
+		/** Somebody has this much of a food, and everything else shall follow. */
+		onscale: (food: Food, amount: number) => void;
 	}
 	let { foods, steps, done = $bindable(), onscale }: Props = $props();
 
 	const measured = (food: Food): food is MeasuredFood => !!food.total;
 	const nameOf = (number: number) => steps[number - 1].title || t('Step {number}', { number });
 
-	/** The amount that is a field at the moment, two for a range */
-	let editing = $state<{ food: Food; before: string[]; typed: string[] } | null>(null);
+	/** The amount that is a field at the moment. A range is one field as well, and one number replaces it. */
+	let editing = $state<{ food: Food; before: string; typed: string } | null>(null);
+	const fine = $derived(!!editing && (editing.typed === editing.before || !!readNumber(editing.typed)));
 	let list: HTMLElement;
 	let scrollBack = () => {};
 
 	function edit(food: MeasuredFood) {
-		const { low, high } = tidy(food.total);
-		const before = (low === high ? [low] : [low, high]).map(showNumber);
+		const before = showNumbers(tidy(food.total));
 		// A phone only opens its keyboard for a field that is there before the tap is over
-		flushSync(() => (editing = { food, before, typed: [...before] }));
+		flushSync(() => (editing = { food, before, typed: before }));
 		const field = list.querySelector<HTMLInputElement>('.edit input')!;
 		const covered = touch.matches && field.getBoundingClientRect().top > innerHeight * 0.4;
 		scrollBack = covered ? raise(field, list.closest('.roll')!) : () => {};
@@ -42,12 +42,10 @@
 	}
 
 	function accept() {
-		if (!editing || !readAmount(editing.typed, '')) return;
+		if (!editing || !fine) return;
 		const { food, before, typed } = editing;
 		close();
-		// Whoever changes only the upper end of a range means that one
-		const end = typed.findIndex((text, index) => text !== before[index]);
-		if (end >= 0) onscale(food, readNumber(typed[end])!, end ? 'high' : 'low');
+		if (typed !== before) onscale(food, readNumber(typed)!);
 	}
 
 	/** A tap beside the field puts it away and does nothing else, unless it is on another amount. */
@@ -84,7 +82,7 @@
 				<span class="name">{food.name}</span>
 
 				{#if editing?.food.key === food.key}
-					<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (a tap between the fields is no tick) -->
+					<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (a tap beside the field is no tick) -->
 					<span
 						class="edit"
 						role="group"
@@ -92,25 +90,18 @@
 						onkeydown={press}
 						onfocusout={finish}
 					>
-						<button
-							class="main"
-							aria-label={t('Convert')}
-							disabled={!readAmount(editing.typed, '')}
-							onclick={accept}
-						>
+						<button class="main" aria-label={t('Convert')} disabled={!fine} onclick={accept}>
 							<Icon name="tick" />
 						</button>
-						{#each editing.typed as _, index}
-							{index ? '–' : ''}
-							<input
-								bind:value={editing.typed[index]}
-								inputmode="decimal"
-								enterkeyhint="done"
-								autocomplete="off"
-								aria-label={index ? t('Amount up to') : t('Amount')}
-								onfocus={(event) => event.currentTarget.select()}
-							/>
-						{/each}
+						<input
+							bind:value={editing.typed}
+							inputmode="decimal"
+							enterkeyhint="done"
+							autocomplete="off"
+							aria-label={t('Amount')}
+							style:--before="{editing.before.length}ch"
+							onfocus={(event) => event.currentTarget.select()}
+						/>
 						{food.total?.unit}
 					</span>
 				{:else if food.fixed && food.total}
@@ -131,6 +122,7 @@
 				{/if}
 
 				{#if food.uses.length > 1}
+					{#if food.optional}<small>{t('optional')}</small>{/if}
 					{#each food.uses as { step, amount, state }}
 						<small>
 							<span>{nameOf(step)}{state && ', '}<Words text={state} /></span>
@@ -244,7 +236,8 @@
 		white-space: nowrap;
 	}
 	.edit input {
-		min-width: 2.4em;
+		/* Not less than before, so that the button stays where it is while somebody types */
+		min-width: max(2.4em, var(--before) + 16px);
 		max-width: 6em;
 		height: 32px;
 		padding: 0 8px;

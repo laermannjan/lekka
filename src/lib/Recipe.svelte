@@ -17,7 +17,7 @@
 		/** The keys of the foods and steps that are ticked off */
 		foods?: string[];
 		steps?: string[];
-		onscale?: (food: Food, amount: number, end: 'low' | 'high') => void;
+		onscale?: (food: Food, amount: number) => void;
 		/** The list of the steps */
 		list?: HTMLElement;
 		/** The round buttons at the top */

@@ -4,12 +4,13 @@
 	import { lessPortions, morePortions, showPortions } from '#lib/amount.ts';
 	import { keepAwake } from '#lib/awake.ts';
 	import { change, remove, RECIPES } from '#lib/change.ts';
+	import { follow, narrow } from '#lib/convert.ts';
 	import { opened, progressOf, type Progress } from '#lib/device.svelte.ts';
 	import Icon from '#lib/Icon.svelte';
 	import { t } from '#lib/language.ts';
 	import { tell, tellFailed } from '#lib/notice.svelte.ts';
 	import Recipe from '#lib/Recipe.svelte';
-	import { factorFor, read, type Food } from '#lib/recipe.ts';
+	import { read, type Food } from '#lib/recipe.ts';
 	import { settings } from '#lib/settings.svelte.ts';
 	import { scaleText } from '#lib/write.ts';
 
@@ -20,10 +21,12 @@
 	/** Whatever changes something for everybody needs the server. */
 	const offline = $derived(!!data.copied);
 	const progress = $derived(progressOf(entry.name));
-	const { foods, steps } = $derived(progress.current);
+	const { foods, steps, chosen = {} } = $derived(progress.current);
 	/** What is remembered is "6 servings", so somebody else may double the recipe without doubling it here */
 	const factor = $derived((progress.current.servings ?? entry.recipe.servings) / entry.recipe.servings);
-	const recipe = $derived(read(entry.text, factor));
+	const text = $derived(narrow(entry.text, chosen));
+	const recipe = $derived(read(text, factor));
+	const converted = $derived(factor !== 1 || text !== entry.text);
 	const fewer = $derived(lessPortions(recipe.servings));
 
 	let brief = $state(settings.current.open === 'brief');
@@ -40,16 +43,21 @@
 	}
 
 	/** Everything follows the amount of one food. */
-	function follow(food: Food, amount: number, end: 'low' | 'high') {
-		const factor = factorFor(entry.text, food.key, amount, end);
-		if (factor) rescale(entry.recipe.servings * factor);
-		else tell(t('Part of this amount is fixed, so it cannot be that small.'));
+	function convert({ key }: Food, amount: number) {
+		const next = follow(entry.text, { factor, chosen }, key, amount);
+		if (!next) return tell(t('Part of this amount is fixed, so it cannot be that small.'));
+		update({ chosen: next.chosen });
+		rescale(entry.recipe.servings * next.factor);
+	}
+
+	function reset() {
+		update({ servings: null, chosen: {} });
 	}
 
 	/** Writes the amounts on the screen into the recipe. */
 	async function keep() {
 		try {
-			await change(entry, scaleText(entry.text, factor), t('Saved as the standard'), { asWritten: true });
+			await change(entry, scaleText(text, factor), t('Saved as the standard'), { asWritten: true });
 		} catch (error) {
 			tellFailed(error);
 		}
@@ -106,7 +114,7 @@
 	{brief}
 	bind:foods={() => foods, (foods) => update({ foods })}
 	bind:steps={() => steps, (steps) => update({ steps })}
-	onscale={follow}
+	onscale={convert}
 	bind:list
 >
 	{#snippet top()}
@@ -122,8 +130,8 @@
 	{/snippet}
 
 	{#snippet buttons()}
-		{#if factor !== 1}
-			<button class="small" onclick={() => rescale(null)}>{t('Reset')}</button>
+		{#if converted}
+			<button class="small" onclick={reset}>{t('Reset')}</button>
 			<button class="small" disabled={offline} onclick={keep}>{t('Set as standard')}</button>
 		{/if}
 	{/snippet}
