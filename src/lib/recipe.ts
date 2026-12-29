@@ -61,7 +61,7 @@ export interface Mention {
 	amount?: Amount;
 	/** "{=1}" stays the same however much one cooks. */
 	fixed: boolean;
-	/** The parser took an amount for words although there is a number in it: "1,5" or "200g" */
+	/** The parser took an amount for words although there is a number in it: "200g" */
 	unclear: boolean;
 	/** What stands in brackets behind it: "ca. 50 °C" */
 	state: string;
@@ -106,18 +106,24 @@ export function read(text: string, factor = 1): Recipe {
 		tools: []
 	};
 	try {
+		text = withPoints(text);
 		recipe.broken = findBroken(text);
 		if (recipe.broken) return recipe;
 		// The head comes from the text as written, because the parser would round the servings
 		const [written] = parser.parse(text);
 		readHead(recipe, written, factor);
-		readSteps(recipe, factor === 1 ? written : parser.parse(text, factor)[0]);
+		readSteps(recipe, factor === 1 ? written : parser.parse(text, factor)[0], factor !== 1);
 	} catch {
 		recipe.broken = { words: '', cause: '' };
 	}
 	recipe.foods = gather(recipe.steps);
 	recipe.tools = [...new Set(mentions(recipe.steps, 'tool').map(({ name }) => name))];
 	return recipe;
+}
+
+/** "{1,5%kg}" means the same as "{1.5%kg}", but the parser only knows the latter. All places stay the same. */
+export function withPoints(text: string): string {
+	return text.replace(/\{[=\d.,/\s–-]+[%}]/g, (amount) => amount.replace(/(\d),(?=\d)/g, '$1.'));
 }
 
 /** What the parser says about a text it cannot read: the cause, and the number of the line */
@@ -140,14 +146,9 @@ function findBroken(text: string): Broken | null {
  * The factor at which the whole recipe needs `wanted` of one food, null if that food is a fixed
  * amount. A food can be fixed in one step and grow in another, so this looks at how it really grows.
  */
-export function factorFor(
-	text: string,
-	key: string,
-	wanted: number,
-	end: 'low' | 'high' = 'low'
-): number | null {
+export function factorFor(text: string, key: string, wanted: number): number | null {
 	const total = (factor: number) =>
-		read(text, factor).foods.find((food) => food.key === key)?.total?.[end] ?? 0;
+		read(text, factor).foods.find((food) => food.key === key)?.total?.low ?? 0;
 	const growth = total(2) - total(1);
 	const factor = 1 + (wanted - total(1)) / growth;
 	return growth > 0 && factor > 0 ? factor : null;
@@ -173,7 +174,7 @@ function readHead(recipe: Recipe, parsed: CooklangRecipe, factor: number) {
 }
 
 /** One heading is one step. Without headings, every paragraph is a step. */
-function readSteps(recipe: Recipe, parsed: CooklangRecipe) {
+function readSteps(recipe: Recipe, parsed: CooklangRecipe, converted: boolean) {
 	const add = (title: string, parts: Part[], notes: string[]) => {
 		const number = recipe.steps.length + 1;
 		const alike = recipe.steps.filter((step) => step.title === title).length;
@@ -183,7 +184,7 @@ function readSteps(recipe: Recipe, parsed: CooklangRecipe) {
 		const notes = content.filter((c) => c.type === 'text').map((c) => c.value);
 		const paragraphs = content
 			.filter((c) => c.type === 'step')
-			.map((c) => c.value.items.flatMap((item) => readItem(item, parsed)));
+			.map((c) => c.value.items.flatMap((item) => readItem(item, parsed, converted)));
 
 		if (name === null) {
 			recipe.intro.push(...notes);
@@ -200,7 +201,7 @@ function readSteps(recipe: Recipe, parsed: CooklangRecipe) {
 	}
 }
 
-function readItem(item: Item, parsed: CooklangRecipe): Part[] {
+function readItem(item: Item, parsed: CooklangRecipe, converted: boolean): Part[] {
 	switch (item.type) {
 		case 'text':
 			return [{ kind: 'text', text: item.value }];
@@ -215,6 +216,7 @@ function readItem(item: Item, parsed: CooklangRecipe): Part[] {
 	];
 	const amount = measured(quantity);
 	const words = amount ? '' : plain(quantity);
+	const unclear = /[\d¼-¾⅐-⅞]/.test(words);
 	return [
 		{
 			kind: food ? 'food' : 'tool',
@@ -223,8 +225,8 @@ function readItem(item: Item, parsed: CooklangRecipe): Part[] {
 			optional: modifiers?.includes('OPT') ?? false,
 			amount,
 			fixed: !quantity?.scalable,
-			unclear: /[\d¼-¾⅐-⅞]/.test(words),
-			state: [words, note].filter(Boolean).join(', ')
+			unclear,
+			state: [words, converted && unclear && t('not converted'), note].filter(Boolean).join(', ')
 		}
 	];
 }

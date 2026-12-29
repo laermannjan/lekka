@@ -14,7 +14,7 @@ export function check(recipe: Recipe): Problems {
 	if (recipe.broken) return { missing: [explain(recipe.broken)], advice };
 	if (!recipe.title) missing.push(t('There is no title: “title: …” at the top, between the dashes.'));
 	if (!recipe.steps.length) missing.push(t('There is no step yet.'));
-	if (recipe.uncounted) advice.push(t('There is no number of servings: “servings: 4” at the top.'));
+	if (recipe.uncounted) advice.push(t('Without “servings: 4” at the top, the recipe is for one.'));
 
 	for (const { number, title, parts } of recipe.steps) {
 		const step = title || t('Step {number}', { number });

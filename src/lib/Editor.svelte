@@ -11,6 +11,7 @@
 	import { t, type Text } from './language.ts';
 	import { mark, type Kind } from './mark.ts';
 	import { tell, tellFailed } from './notice.svelte.ts';
+	import { changeServings } from './write.ts';
 	import { read } from './recipe.ts';
 
 	interface Props {
@@ -63,8 +64,8 @@
 	let wanted = $state<'amounts' | 'text'>(name !== null && result.foods.length ? 'amounts' : 'text');
 	const mode = $derived(result.broken ? 'text' : wanted);
 	const scaled = $derived.by(() => {
-		const { servings } = progressOf(name ?? '').current;
-		return servings !== null && servings !== recipe?.recipe.servings;
+		const { servings, chosen = {} } = progressOf(name ?? '').current;
+		return (servings !== null && servings !== recipe?.recipe.servings) || !!Object.keys(chosen).length;
 	});
 
 	onMount(() => {
@@ -101,7 +102,8 @@
 
 	async function save() {
 		const file = base?.name ?? fileName(result.title);
-		const finished = `${text.trim()}\n`;
+		// Every recipe says how much it makes
+		const finished = `${(result.uncounted ? changeServings(text, 1) : text).trim()}\n`;
 		const sent = draft.current;
 		saving = true;
 		try {

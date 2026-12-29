@@ -21,7 +21,7 @@ const GERMAN = {
 	serving: 'Portion',
 	servings: 'Portionen',
 	Amount: 'Menge',
-	'Amount up to': 'Menge bis',
+	'not converted': 'nicht umgerechnet',
 	Less: 'Weniger',
 	More: 'Mehr',
 	Reset: 'Zurücksetzen',
@@ -79,7 +79,6 @@ const GERMAN = {
 
 	// Changing amounts
 	Makes: 'Rezept ergibt',
-	'{food} up to': '{food} bis',
 	'These are the saved amounts, not the converted ones.':
 		'Hier stehen die gespeicherten Mengen, nicht die umgerechneten.',
 
@@ -139,8 +138,8 @@ const GERMAN = {
 	'Is there an @, # or ~ that does not belong there?': 'Steht dort ein @, # oder ~, das nicht hingehört?',
 	'There is no title: “title: …” at the top, between the dashes.':
 		'Es fehlt ein Titel: „title: …“ oben zwischen den Strichen.',
-	'There is no number of servings: “servings: 4” at the top.':
-		'Es fehlt, wie viel das Rezept ergibt: „servings: 4“ oben.',
+	'Without “servings: 4” at the top, the recipe is for one.':
+		'Ohne „servings: 4“ ganz oben gilt das Rezept für 1 Portion.',
 	'There is no step yet.': 'Es gibt noch keinen Schritt.',
 	'“{step}” has several times. Two steps would be better.':
 		'„{step}“ hat mehrere Zeiten. Besser zwei Schritte.',

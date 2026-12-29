@@ -70,6 +70,27 @@ test('what the parser does not count stays untouched', () => {
 	assert.equal(changeServings(scaleText(text, 1.5), 1), `---\nservings: 1\n---\n\n${expected}`);
 });
 
+test('a comma counts as a point, and only a changed amount gets one', () => {
+	const text = '@Mehl{1,5%kg}, @Öl{0,5%l} und @Wasser{1,2%l}.';
+	assert.equal(scaleText(text, 2), '---\nservings: 2\n---\n\n@Mehl{3%kg}, @Öl{1%l} und @Wasser{2.4%l}.');
+	assert.equal(changeOne(text, 1, amount(0.75, 'l')), text.replace('0,5', '0.75'));
+	assert.equal(scaleText(text, 1), text);
+});
+
+test('a tiny amount is not saved as nothing', () => {
+	assert.match(scaleText('@Hefe{0.1%g}', 1 / 4), /@Hefe\{0\.025%g\}/);
+	assert.match(scaleText('@Hefe{0.1%g}', 1 / 1000), /@Hefe\{0\.0001%g\}/);
+});
+
+test('what somebody wrote beside the servings stays', () => {
+	const change = (line: string) => changeServings(`---\n${line}\n---\nA`, 24).split('\n')[1];
+	assert.equal(change('yield: 12 Brötchen à 80 g'), 'yield: 24 Brötchen à 80 g');
+	assert.equal(change('servings: für 4-6 Personen'), 'servings: für 24 Personen');
+	assert.equal(change('servings: 1,5'), 'servings: 24');
+	assert.equal(change('servings: ein Blech'), 'servings: 24');
+	assert.equal(change('servings:'), 'servings: 24');
+});
+
 test('the servings are changed where they stand, or added', () => {
 	const servings = (text: string) => read(changeServings(text, 2)).servings;
 	const texts = [

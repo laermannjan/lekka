@@ -97,6 +97,7 @@ test('from signing in to cooking without a connection', async ({ page, context }
 	await press(page, 'Convert');
 	await amount(page, 'Roggenvollkornmehl', '1000 g');
 	await amount(page, 'Wasser', '884 g');
+	await expect(page.getByText('83 g Anstellgut und 471 g Wasser')).toBeVisible();
 
 	const firstStep = page.getByRole('checkbox', { name: /Vorteig ansetzen/ });
 	await firstStep.check();
@@ -153,6 +154,45 @@ test('cooking another amount, and making it the standard', async ({ page }) => {
 	await expect(portions(page)).toHaveText('8');
 });
 
+test('one number instead of a range', async ({ page }) => {
+	const original = load('Roggenquarkbrot');
+	await signIn(page, '/recipe/Roggenquarkbrot');
+	const reset = page.getByRole('button', { name: 'Reset' });
+	const enter = async (shown: string, typed: string) => {
+		await press(page, new RegExp(`Wasser, ${shown}`));
+		await expect(field(page, 'Amount')).toHaveValue(shown);
+		const button = page.getByRole('button', { name: 'Convert' });
+		const before = await button.boundingBox();
+		await field(page, 'Amount').fill(typed);
+		expect(await button.boundingBox()).toEqual(before);
+		await press(page, 'Convert');
+	};
+
+	// The recipe allows for that, so nothing else changes
+	await enter('580–600', '590');
+	await amount(page, 'Wasser', '590 g');
+	await expect(page.getByText('50 g Wasser (30 °C) nach Konsistenz')).toBeVisible();
+	await amount(page, 'Roggenvollkornmehl', '300 g');
+	await press(page, 'Set as standard');
+	await expect(page.getByText('Saved as the standard')).toBeVisible();
+	await expect(reset).toBeHidden();
+	expect(load('Roggenquarkbrot')).toBe(original.replace('{40-60%g}', '{50%g}'));
+	await press(page, 'Undo');
+	await expect(reset).toBeVisible();
+	await amount(page, 'Wasser', '590 g');
+	expect(load('Roggenquarkbrot')).toBe(original);
+
+	// More than that takes more of everything
+	await enter('590', '700');
+	await amount(page, 'Wasser', '700 g');
+	await amount(page, 'Roggenvollkornmehl', '350 g');
+	await page.reload();
+	await amount(page, 'Wasser', '700 g');
+	await press(page, 'Reset');
+	await amount(page, 'Wasser', '580–600 g');
+	await expect(reset).toBeHidden();
+});
+
 test('changing single amounts of a recipe, while nothing else follows', async ({ page }) => {
 	const original = load('Roggenquarkbrot');
 	await signIn(page, '/recipe/Roggenquarkbrot');
@@ -163,7 +203,8 @@ test('changing single amounts of a recipe, while nothing else follows', async ({
 	// Salt is used in two steps, and the water of the last one is a range
 	await expect(field(page, 'Salz').nth(1)).toHaveValue('7');
 	await field(page, 'Salz').nth(1).fill('');
-	await field(page, 'Wasser up to').fill('80');
+	await expect(field(page, 'Wasser').nth(2)).toHaveValue('40–60');
+	await field(page, 'Wasser').nth(2).fill('40-80');
 	await field(page, 'Makes').fill('2');
 	await field(page, 'Makes').blur();
 
@@ -173,7 +214,7 @@ test('changing single amounts of a recipe, while nothing else follows', async ({
 	await press(page, /^Text$/);
 	await expect(save).toBeEnabled();
 	await press(page, 'Amounts');
-	await expect(field(page, 'Wasser up to')).toHaveValue('80');
+	await expect(field(page, 'Wasser').nth(2)).toHaveValue('40–80');
 	await expect(field(page, 'Salz').nth(1)).toHaveValue('7');
 	await field(page, 'Salz').nth(1).fill('9');
 	await field(page, 'Salz').nth(1).blur();
@@ -657,7 +698,7 @@ test('without a connection, what needs the server is grey, and comes back by its
 
 test('nobody is corrected before having written anything', async ({ page }) => {
 	await signIn(page, '/new');
-	const hints = page.getByText(/There is no/);
+	const hints = page.getByText(/There is no|is for one/);
 	await expect(text(page)).toBeFocused();
 	await page.keyboard.type('Soup');
 	await expect(text(page)).toHaveValue(/^title: Soup$/m);
@@ -768,6 +809,18 @@ test('an open editor shows what is new, as long as nothing was typed in it', asy
 	await expect(field(tab, 'Milch')).toHaveValue('400');
 	await field(page, 'Milch').fill('450');
 	await expect(field(tab, 'Milch')).toHaveValue('450');
+});
+
+test('a recipe that does not say how much it makes is for one', async ({ page }) => {
+	writeFileSync(file('Tee'), '---\ntitle: Tee\n---\n\n@Tee{2%TL} ziehen lassen.\n');
+	await signIn(page, '/recipe/Tee');
+	await expect(portions(page)).toHaveText('1');
+	await follow(page, 'Edit');
+	await press(page, /^Text$/);
+	await expect(page.getByText('the recipe is for one')).toBeVisible();
+	await press(page, 'Save');
+	await expect(page.getByText(/^Saved/)).toBeVisible();
+	expect(load('Tee')).toBe('---\nservings: 1\ntitle: Tee\n---\n\n@Tee{2%TL} ziehen lassen.\n');
 });
 
 test('files from other programs: odd line ends, and a sign that Cooklang reads in its own way', async ({
@@ -967,5 +1020,19 @@ test.describe('on a phone that is set to German', () => {
 	test('Lekka speaks German', async ({ page }) => {
 		await signIn(page, '/recipe/Roggenquarkbrot');
 		await expect(page.getByRole('heading', { name: 'Zubereitung' })).toBeVisible();
+	});
+
+	test('numbers have a comma, on the screen and in what somebody types', async ({ page }) => {
+		writeFileSync(file('Brot'), '---\ntitle: Brot\nservings: 1\n---\n\n@Mehl{1.25%kg} und @Salz{25%g}.\n');
+		await signIn(page, '/recipe/Brot');
+		await press(page, /Mehl, 1,25/);
+		await expect(field(page, 'Menge')).toHaveValue('1,25');
+		await field(page, 'Menge').fill('2,5');
+		await press(page, 'Umrechnen');
+		await expect(portions(page)).toHaveText('2');
+		await expect(page.getByText('2,5 kg Mehl und 50 g Salz')).toBeVisible();
+		await press(page, 'Als Standard');
+		await expect(page.getByRole('button', { name: 'Zurücksetzen' })).toBeHidden();
+		expect(load('Brot')).toContain('@Mehl{2.5%kg} und @Salz{50%g}');
 	});
 });

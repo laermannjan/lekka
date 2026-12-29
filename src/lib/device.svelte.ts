@@ -1,4 +1,5 @@
 import type { Stored } from './api.ts';
+import type { Conversion } from './convert.ts';
 
 /** Something this device remembers between visits. It never leaves the device. */
 export class Remembered<T> {
@@ -57,6 +58,8 @@ export const places = new Remembered<Record<string, number>>('places', {});
 export interface Progress {
 	/** How much to cook, null for as much as the recipe is written for */
 	servings: number | null;
+	/** See Conversion. Missing in what was remembered before there was such a thing. */
+	chosen?: Conversion['chosen'];
 	/** The keys of the foods and steps that are ticked off */
 	foods: string[];
 	steps: string[];
@@ -66,7 +69,7 @@ export interface Progress {
 const COOKING = 60 * 60 * 60 * 1000;
 
 export function progressOf(name: string): Remembered<Progress> {
-	return new Remembered(`progress/${name}`, { servings: null, foods: [], steps: [] }, COOKING);
+	return new Remembered(`progress/${name}`, { servings: null, chosen: {}, foods: [], steps: [] }, COOKING);
 }
 
 /** A recipe that was being written, and the one it started from. That is null for a new recipe. */

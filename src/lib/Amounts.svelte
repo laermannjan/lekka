@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { readAmount, readNumber, showNumber, type Amount } from './amount.ts';
+	import { readAmount, readNumber, showNumber, showNumbers } from './amount.ts';
 	import { raise, touch } from './keyboard.ts';
 	import { t } from './language.ts';
 	import { mentions, read } from './recipe.ts';
@@ -33,19 +33,17 @@
 		}))
 		.filter(({ rows }) => rows.length);
 
-	/** One field for an amount, two for a range */
-	const fields = ({ low, high }: Amount) => (low === high ? [low] : [low, high]).map(showNumber);
-	const before = foods.map(({ amount }) => (amount ? fields(amount) : []));
-	let typed = $state(before.map((fields) => [...fields]));
-	let makes = $state([showNumber(servings)]);
+	const before = foods.map(({ amount }) => (amount ? showNumbers(amount) : ''));
+	let typed = $state([...before]);
+	let makes = $state(showNumber(servings));
 
 	function update() {
 		const amounts = foods.map(({ amount }, index) => {
 			// What nobody has touched stays to the letter: "1/3" does not become "0.333"
-			if (!amount || typed[index].join() === before[index].join()) return undefined;
+			if (!amount || typed[index] === before[index]) return undefined;
 			return readAmount(typed[index], amount.unit);
 		});
-		const count = readNumber(makes[0]);
+		const count = readNumber(makes);
 		wrong = !count || amounts.includes(null);
 		const changed = changeAmounts(
 			written,
@@ -85,26 +83,21 @@
 	}
 </script>
 
-{#snippet row(name: string, state: string, fields: string[], unit: string)}
-	<li class={{ wrong: !readAmount(fields, '') }}>
+{#snippet row(name: string, state: string, typed: string, change: (typed: string) => void, unit: string)}
+	<li class={{ wrong: !readAmount(typed, '') }}>
 		<span>{name} <small>{state}</small></span>
-		<span class="fields">
-			{#each fields as _, index}
-				{index ? '–' : ''}
-				<label>
-					<input
-						bind:value={fields[index]}
-						oninput={update}
-						onkeydown={press}
-						onfocus={(event) => event.currentTarget.select()}
-						inputmode="decimal"
-						enterkeyhint="next"
-						autocomplete="off"
-						aria-label={index ? t('{food} up to', { food: name }) : name}
-					/>
-				</label>
-			{/each}
-		</span>
+		<label>
+			<input
+				bind:value={() => typed, change}
+				oninput={update}
+				onkeydown={press}
+				onfocus={(event) => event.currentTarget.select()}
+				inputmode="decimal"
+				enterkeyhint="next"
+				autocomplete="off"
+				aria-label={name}
+			/>
+		</label>
 		<span class="unit">{unit}</span>
 	</li>
 {/snippet}
@@ -120,13 +113,13 @@
 	<h1>{title}</h1>
 	{#if scaled}<p class="quiet">{t('These are the saved amounts, not the converted ones.')}</p>{/if}
 	<ul class="pile">
-		{@render row(t('Makes'), '', makes, portion[servings > 1 ? 1 : 0])}
+		{@render row(t('Makes'), '', makes, (value) => (makes = value), portion[servings > 1 ? 1 : 0])}
 	</ul>
 	{#each groups as { title, rows }}
 		<h2>{title}</h2>
 		<ul class="pile">
 			{#each rows as { index, name, state, unit }}
-				{@render row(name, state, typed[index], unit)}
+				{@render row(name, state, typed[index], (value) => (typed[index] = value), unit)}
 			{/each}
 		</ul>
 	{/each}
@@ -159,11 +152,6 @@
 	small {
 		color: var(--soft);
 		font-size: 15px;
-	}
-	.fields {
-		display: flex;
-		align-items: center;
-		gap: 5px;
 	}
 	.unit {
 		color: var(--soft);
