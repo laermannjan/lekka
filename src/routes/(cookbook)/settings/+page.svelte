@@ -57,11 +57,8 @@
 	let done = $state(false);
 
 	async function leave() {
-		try {
-			await fetch('/sign-out', { method: 'POST' });
-		} catch {
-			return tell(t('Not signed out. Is there a connection?'));
-		}
+		const answer = await fetch('/sign-out', { method: 'POST' }).catch(() => undefined);
+		if (!answer?.ok) return tell(t('Not signed out. Is there a connection?'));
 		// The app itself may stay, the recipes may not
 		await globalThis.caches?.delete('copies');
 		location.href = '/sign-out';

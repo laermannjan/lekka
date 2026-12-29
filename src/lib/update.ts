@@ -1,4 +1,5 @@
 import { afterNavigate, beforeNavigate } from '$app/navigation';
+import { reload } from './change.ts';
 import { notice } from './notice.svelte.ts';
 
 /**
@@ -22,6 +23,8 @@ export function keepUpToDate() {
 	};
 
 	worker.addEventListener('controllerchange', () => {
+		// The very first one was not there yet to copy the recipes that are on the screen
+		if (!controlled) reload();
 		outdated = controlled;
 		controlled = true;
 	});

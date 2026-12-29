@@ -1,5 +1,7 @@
 #!/bin/sh
 set -e
+# The group of the folder may change what Lekka writes, for example over a network share
+umask 002
 
 # Started as root, Lekka turns into the user who owns the recipe folder, or into PUID and PGID if they are
 # set. The folder is only handed over if it belongs to root, which is how Docker creates it. Files that are

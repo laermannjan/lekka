@@ -1,4 +1,4 @@
-import { Conflict } from './api.ts';
+import { Conflict, SignedOut } from './api.ts';
 import { t } from './language.ts';
 
 interface Notice {
@@ -21,9 +21,10 @@ export function tell(text: string, undo?: Notice['undo']) {
  * For a change that did not work. Without an answer, nobody knows whether it did: it may be done, and only
  * the answer got lost. Asking again does no harm, see Cookbook on the server.
  */
-export function tellFailed(error: unknown) {
+export function tellFailed(error: unknown, noAnswer = t('No answer from the server. Please try again.')) {
 	if (error instanceof Conflict) tell(t('Not changed, because somebody else has just changed the recipe.'));
-	else tell(t('No answer from the server. Please try again.'));
+	else if (error instanceof SignedOut) tell(t('Please sign in again.'));
+	else tell(noAnswer);
 }
 
 /** Takes back what the message is about. Without a connection, the button stays until it works. */
@@ -34,7 +35,7 @@ export async function undo() {
 	try {
 		await back?.();
 	} catch (error) {
-		if (error instanceof Conflict) tellFailed(error);
+		if (error instanceof Conflict || error instanceof SignedOut) tellFailed(error);
 		else notice.current = { text: t('Not taken back yet. Is there a connection?'), undo: back };
 	}
 }
