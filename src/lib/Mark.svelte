@@ -1,61 +1,81 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { settings, type Color, type Kind } from './settings.svelte.ts';
+	import type { Kind, Style } from './marks.ts';
 
-	/** Something in the look that was chosen for its kind */
+	/** A word that stands out */
 	interface Props {
-		kind: Kind;
-		/**
-		 * In the text of a step, in its short version or list, where only the colour is up to that choice, or
-		 * anywhere else, where a box would be too much
-		 */
-		where?: 'text' | 'brief' | 'aside';
-		/** To show what another colour would look like */
-		tint?: Color;
+		style: Style;
+		/** What it is, so that a tap on it in the settings leads there. Left out within something bigger. */
+		kind?: Kind;
+		/** Only its colour and font, where a box or line would be too much */
+		flat?: boolean;
+		/** On which sides its box touches another one */
+		left?: boolean;
+		right?: boolean;
 		children: Snippet;
 	}
-	let { kind, where = 'text', tint, children }: Props = $props();
-
-	const style = $derived(settings.current[kind]);
-	const color = $derived(tint ?? (where === 'brief' && !style.brief ? 'none' : style.color));
-	const font = $derived(where === 'brief' ? null : style.font);
-	const box = $derived(style.box && (where === 'text' || (where === 'brief' && kind === 'time')));
-	const tinted = $derived(color !== 'none' && color !== 'soft');
+	let { style, kind, flat = false, left, right, children }: Props = $props();
 </script>
 
 <span
 	data-kind={kind}
-	class={['mark', font, { tinted, box, whole: kind === 'time' }]}
-	style:color="var(--{color})"
-	style:background={box ? `var(--${color}-box)` : null}
+	data-color={style.color}
+	class={['mark', !flat && style.form, { bold: style.bold, italic: style.italic, left, right }]}
 >
 	{@render children()}
 </span>
 
 <style>
-	.normal {
-		font-weight: 400;
-		font-style: normal;
+	.mark {
+		color: var(--word);
 	}
-	/* A colour needs a little more to be seen */
-	.tinted {
-		font-weight: 500;
-	}
-	.bold {
-		font-weight: 600;
-		font-style: normal;
-	}
-	.italic {
-		font-weight: 400;
-		font-style: italic;
-	}
-	.whole {
+	[data-kind='time'],
+	[data-kind='heat'] {
 		white-space: nowrap;
 	}
-	.box {
+	/* A colour needs a little more to be seen */
+	.mark:not([data-color='text']),
+	.dotted,
+	.box,
+	.swapped,
+	.filled {
+		font-weight: 500;
+	}
+	.mark.bold {
+		font-weight: 650;
+	}
+	.italic {
+		font-style: italic;
+	}
+	.dotted {
+		text-decoration: underline dotted 2px;
+		text-decoration-skip-ink: none;
+		text-underline-offset: 0.26em;
+	}
+	.box,
+	.swapped,
+	.filled {
 		padding: 1px 6px;
 		border-radius: 7px;
+		background: var(--word);
 		box-decoration-break: clone;
 		-webkit-box-decoration-break: clone;
+	}
+	.box {
+		background: var(--box);
+	}
+	.swapped {
+		color: var(--box);
+	}
+	.filled {
+		color: var(--behind);
+	}
+	.left {
+		border-start-start-radius: 0;
+		border-end-start-radius: 0;
+	}
+	.right {
+		border-start-end-radius: 0;
+		border-end-end-radius: 0;
 	}
 </style>

@@ -10,8 +10,10 @@
 	--field: light-dark(#f2f2f2, #262626);
 	--accent: var(--tint);
 	--on-accent: var(--bg);
-	/* For what is wrong or cannot be taken back, whatever the palette makes of red */
+	/* For what is wrong or cannot be taken back */
 	--warn: light-dark(oklch(0.5 0.17 25), oklch(0.8 0.11 25));
+	/* What a text stands on. Whoever puts it on something else than the page says so. */
+	--behind: var(--bg);
 	/* What stands on a grey area, and what floats above everything */
 	--group: light-dark(var(--card), color-mix(in srgb, var(--ink) 11%, var(--field)));
 	--glass: light-dark(
@@ -70,77 +72,163 @@
 	--on-accent: light-dark(#fff, oklch(0.24 0.05 var(--hue)));
 }
 
+/* Tokyo Night brings its own page along. The settings use the same attribute to show it. */
+:root[data-accent][data-background='tokyo-night'],
+[data-background='tokyo-night'] {
+	--bg: light-dark(#e6e7ed, #1a1b26);
+	--field: light-dark(#dcdee8, #24283b);
+	--card: light-dark(#eff0f5, #1f2335);
+	--ink: light-dark(#343b58, #c0caf5);
+	--dim: light-dark(#4a5170, #a9b1d6);
+	--soft: light-dark(#565d7e, #8d96c0);
+	--line: light-dark(#cdd0de, #2f344d);
+	--accent: light-dark(#2959aa, #7aa2f7);
+	--on-accent: light-dark(#fff, #1a1b26);
+}
+
 /*
- * What stands out in a recipe can have one of eight colours, see settings.svelte.ts. A palette says what they
- * look like: which hue each of them has, and how light and how strong words and their boxes are. A word is
- * never lighter than what can still be read on its box and on the page.
+ * What stands out in a recipe can have one of these colours, see marks.ts. Each has two sides: the word, and
+ * the box behind it. They can always be read on each other, and the word on the page as well, which
+ * colors.test.ts makes sure of.
  */
-:root,
-[data-palette] {
-	--red-hue: 25;
-	--orange-hue: 52;
-	--yellow-hue: 92;
-	--green-hue: 148;
-	--teal-hue: 200;
-	--blue-hue: 258;
-	--violet-hue: 300;
-	--pink-hue: 350;
-	--word: 0.51 0.1;
-	--word-dark: 0.82 0.085;
-	--box: 0.95 0.035;
-	--box-dark: 0.32 0.045;
+/* Vivid */
+[data-color='red'] {
+	--word: light-dark(#ac0617, #fe5956);
+	--box: light-dark(#ffdbd9, #56060b);
 }
-[data-palette='vivid'] {
-	--word: 0.465 0.2;
-	--word-dark: 0.8 0.15;
-	--box: 0.925 0.08;
-	--box-dark: 0.36 0.1;
+[data-color='orange'] {
+	--word: light-dark(#ad3e04, #fe7826);
+	--box: light-dark(#ffe4ce, #541c03);
 }
-[data-palette='earthy'] {
-	--red-hue: 32;
-	--orange-hue: 58;
-	--yellow-hue: 85;
-	--green-hue: 122;
-	--teal-hue: 172;
-	--blue-hue: 238;
-	--violet-hue: 325;
-	--pink-hue: 5;
-	--word: 0.495 0.08;
-	--word-dark: 0.81 0.08;
-	--box: 0.91 0.045;
-	--box-dark: 0.34 0.042;
+[data-color='yellow'] {
+	--word: light-dark(#885804, #fcbb12);
+	--box: light-dark(#ffe99a, #523301);
 }
-[data-palette='pastel'] {
-	--word: 0.475 0.12;
-	--word-dark: 0.89 0.075;
-	--box: 0.905 0.07;
-	--box-dark: 0.43 0.065;
+[data-color='green'] {
+	--word: light-dark(#046b1b, #45dc5f);
+	--box: light-dark(#acfbb7, #014210);
 }
-[data-palette='mono'] {
-	--word: 0.45 0;
-	--word-dark: 0.82 0;
-	--box: 0.92 0;
-	--box-dark: 0.36 0;
+[data-color='teal'] {
+	--word: light-dark(#046770, #14d6e7);
+	--box: light-dark(#99f7fc, #014048);
 }
-:root,
-[data-palette] {
-	--none: currentcolor;
-	--none-box: var(--field);
-	--soft-box: var(--field);
-	--red: light-dark(oklch(var(--word) var(--red-hue)), oklch(var(--word-dark) var(--red-hue)));
-	--red-box: light-dark(oklch(var(--box) var(--red-hue)), oklch(var(--box-dark) var(--red-hue)));
-	--orange: light-dark(oklch(var(--word) var(--orange-hue)), oklch(var(--word-dark) var(--orange-hue)));
-	--orange-box: light-dark(oklch(var(--box) var(--orange-hue)), oklch(var(--box-dark) var(--orange-hue)));
-	--yellow: light-dark(oklch(var(--word) var(--yellow-hue)), oklch(var(--word-dark) var(--yellow-hue)));
-	--yellow-box: light-dark(oklch(var(--box) var(--yellow-hue)), oklch(var(--box-dark) var(--yellow-hue)));
-	--green: light-dark(oklch(var(--word) var(--green-hue)), oklch(var(--word-dark) var(--green-hue)));
-	--green-box: light-dark(oklch(var(--box) var(--green-hue)), oklch(var(--box-dark) var(--green-hue)));
-	--teal: light-dark(oklch(var(--word) var(--teal-hue)), oklch(var(--word-dark) var(--teal-hue)));
-	--teal-box: light-dark(oklch(var(--box) var(--teal-hue)), oklch(var(--box-dark) var(--teal-hue)));
-	--blue: light-dark(oklch(var(--word) var(--blue-hue)), oklch(var(--word-dark) var(--blue-hue)));
-	--blue-box: light-dark(oklch(var(--box) var(--blue-hue)), oklch(var(--box-dark) var(--blue-hue)));
-	--violet: light-dark(oklch(var(--word) var(--violet-hue)), oklch(var(--word-dark) var(--violet-hue)));
-	--violet-box: light-dark(oklch(var(--box) var(--violet-hue)), oklch(var(--box-dark) var(--violet-hue)));
-	--pink: light-dark(oklch(var(--word) var(--pink-hue)), oklch(var(--word-dark) var(--pink-hue)));
-	--pink-box: light-dark(oklch(var(--box) var(--pink-hue)), oklch(var(--box-dark) var(--pink-hue)));
+[data-color='blue'] {
+	--word: light-dark(#024bd0, #5a9ffe);
+	--box: light-dark(#cfe3ff, #032a78);
+}
+[data-color='violet'] {
+	--word: light-dark(#6914d6, #b191fe);
+	--box: light-dark(#e5dbff, #3a107b);
+}
+[data-color='pink'] {
+	--word: light-dark(#b0066f, #fe72bb);
+	--box: light-dark(#ffd8e9, #660a3c);
+}
+/* Bright, the hues after Radix Colors */
+[data-color='coral'] {
+	--word: light-dark(#8c1102, #fe9c8c);
+	--box: light-dark(#fe9c8f, #511d16);
+}
+[data-color='tangerine'] {
+	--word: light-dark(#8b3603, #fdad63);
+	--box: light-dark(#feb674, #5d300c);
+}
+[data-color='lemon'] {
+	--word: light-dark(#744c03, #fbe43b);
+	--box: light-dark(#ffe73c, #4c3703);
+}
+[data-color='lime'] {
+	--word: light-dark(#325a02, #b0eb3a);
+	--box: light-dark(#c0f35d, #213b01);
+}
+[data-color='mint'] {
+	--word: light-dark(#035b48, #4becc3);
+	--box: light-dark(#7df0d2, #013a2f);
+}
+[data-color='sky'] {
+	--word: light-dark(#035378, #70d6fe);
+	--box: light-dark(#8cdefe, #013249);
+}
+[data-color='lilac'] {
+	--word: light-dark(#651d93, #d7a0fc);
+	--box: light-dark(#d6a7fa, #370b52);
+}
+[data-color='raspberry'] {
+	--word: light-dark(#8a0342, #fe97ae);
+	--box: light-dark(#fe96b7, #521226);
+}
+/* Natural, the hues after Flexoki */
+[data-color='terracotta'] {
+	--word: light-dark(#843825, #e28a70);
+	--box: light-dark(#f6c2af, #4b281e);
+}
+[data-color='honey'] {
+	--word: light-dark(#7d4f12, #d3aa64);
+	--box: light-dark(#f3d081, #453116);
+}
+[data-color='olive'] {
+	--word: light-dark(#4e5916, #b0b95f);
+	--box: light-dark(#d5da99, #323612);
+}
+[data-color='basil'] {
+	--word: light-dark(#1c5f31, #6ebc82);
+	--box: light-dark(#b7e1be, #12361e);
+}
+[data-color='sage'] {
+	--word: light-dark(#40594f, #a9c5b9);
+	--box: light-dark(#c4dad0, #303e38);
+}
+[data-color='denim'] {
+	--word: light-dark(#2a5885, #82b3e1);
+	--box: light-dark(#c0dbf4, #1e354b);
+}
+[data-color='plum'] {
+	--word: light-dark(#5d3568, #c399d0);
+	--box: light-dark(#dfc7e7, #3a2341);
+}
+[data-color='beetroot'] {
+	--word: light-dark(#84253f, #e4788e);
+	--box: light-dark(#f7bbc7, #4b1624);
+}
+/* Those of Tokyo Night by Enkia (MIT). Only its yellow for light screens is a little darker here. */
+[data-color='tokyo-red'] {
+	--word: light-dark(#8c4351, #f7768e);
+	--box: light-dark(#dcd1da, #462d3b);
+}
+[data-color='tokyo-orange'] {
+	--word: light-dark(#965027, #ff9e64);
+	--box: light-dark(#e5e0e3, #563d36);
+}
+[data-color='tokyo-yellow'] {
+	--word: light-dark(#83550f, #e0af68);
+	--box: light-dark(#eaeaef, #4d4137);
+}
+[data-color='tokyo-green'] {
+	--word: light-dark(#385f0d, #9ece6a);
+	--box: light-dark(#cad3c9, #3c4a38);
+}
+[data-color='tokyo-teal'] {
+	--word: light-dark(#33635c, #73daca);
+	--box: light-dark(#ccd7dc, #314d51);
+}
+[data-color='tokyo-cyan'] {
+	--word: light-dark(#0f4b6e, #7dcfff);
+	--box: light-dark(#c1cfdc, #344a5e);
+}
+[data-color='tokyo-blue'] {
+	--word: light-dark(#2959aa, #7aa2f7);
+	--box: light-dark(#cdd6eb, #2e3752);
+}
+[data-color='tokyo-violet'] {
+	--word: light-dark(#5a3e8e, #bb9af7);
+	--box: light-dark(#d0cce3, #413958);
+}
+/* These two only follow light and dark */
+[data-color='text'] {
+	--word: var(--dim);
+	--box: color-mix(in srgb, var(--ink) 10%, var(--behind));
+}
+[data-color='ink'] {
+	--word: var(--ink);
+	--box: color-mix(in srgb, var(--ink) 27%, var(--behind));
 }

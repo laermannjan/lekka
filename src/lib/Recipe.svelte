@@ -7,6 +7,7 @@
 	import Mark from './Mark.svelte';
 	import type { Food, Recipe } from './recipe.ts';
 	import Roll from './Roll.svelte';
+	import { settings } from './settings.svelte.ts';
 	import Step from './Step.svelte';
 	import Words from './Words.svelte';
 
@@ -77,7 +78,7 @@
 				{#if recipe.tools.length}
 					<p class="tools quiet">
 						{t('Also needed')}
-						{#each recipe.tools as tool}<Mark kind="tool">{tool}</Mark>{/each}
+						{#each recipe.tools as tool}<Mark kind="tool" style={settings.current.tool}>{tool}</Mark>{/each}
 					</p>
 				{/if}
 			</div>

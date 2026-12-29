@@ -2,109 +2,190 @@
 	import Choice from './Choice.svelte';
 	import { t } from './language.ts';
 	import Mark from './Mark.svelte';
+	import {
+		canSwap,
+		COLORS,
+		FORMS,
+		KINDS,
+		RELATIONS,
+		type Form,
+		type Kind,
+		type Relation,
+		type Style
+	} from './marks.ts';
 	import Mentioned from './Mentioned.svelte';
 	import type { Mention } from './recipe.ts';
-	import {
-		COLORS,
-		FONTS,
-		KINDS,
-		settings,
-		type Color,
-		type Kind,
-		type Settings,
-		type Style
-	} from './settings.svelte.ts';
-	import Switch from './Switch.svelte';
+	import { settings, SIZES, type Settings } from './settings.svelte.ts';
+	import Tile from './Tile.svelte';
 
-	/** What the words of one kind look like in a recipe */
 	interface Props {
-		kind: Kind;
+		/** What is being changed: one kind, or all of them together */
+		who: Kind | 'all';
 		/** A word of each kind, to show what a choice makes of it */
 		examples: Record<Kind, string>;
-		/** Shows where an amount can stand */
-		food: Mention;
-		/** Called after a change, with whether it is one that shows in the short version */
-		onchange: (brief: boolean) => void;
+		/** A food with an amount, and one with something else said about it */
+		measured: Mention;
+		noted: Mention;
+		onchange: () => void;
 	}
-	let { kind = $bindable(), examples, food, onchange }: Props = $props();
+	/** What the words of one kind look like in a recipe, or those of all */
+	let { who = $bindable(), examples, measured, noted, onchange }: Props = $props();
 
-	const PLACES: Settings['place'][] = ['before', 'behind', 'brackets', 'list'];
 	const kinds = Object.keys(KINDS) as Kind[];
-	const fonts = Object.keys(FONTS) as Style['font'][];
-	const colors = Object.keys(COLORS) as Color[];
+	const forms = Object.keys(FORMS) as Form[];
+	const relations = Object.keys(RELATIONS) as Relation[];
+	const sizes = Object.keys(SIZES) as Settings['size'][];
+	const LETTERS = { small: 14, normal: 18, large: 24 };
 
-	/** An amount that looks like its food has nothing of its own to choose. */
-	const joined = $derived(kind === 'amount' && settings.current.joined);
-	const style = $derived(settings.current[kind]);
+	const marks = $derived(settings.current);
+	const styles = $derived(who === 'all' ? kinds.map((kind) => marks[kind]) : [marks[who]]);
+	const word = $derived(who === 'all' ? t('Word') : examples[who]);
 
-	function choose(choice: Partial<Settings>, brief = false) {
-		settings.change(choice);
-		onchange(brief);
+	/** Whether what is being changed looks like that, or some of it */
+	function has<Part extends keyof Style>(part: Part, value: Style[Part]): boolean | 'some' {
+		const count = styles.filter((style) => style[part] === value).length;
+		return count === styles.length || (count > 0 && 'some');
 	}
-	const restyle = (choice: Partial<Style>) => choose({ [kind]: { ...style, ...choice } }, 'brief' in choice);
+	/** What all of it has in common, and nothing special for the rest */
+	const common = $derived<Style>({
+		form: 'plain',
+		color: has('color', styles[0].color) === true ? styles[0].color : 'text',
+		bold: has('bold', true) === true,
+		italic: has('italic', true) === true
+	});
+	const colorName = $derived(
+		has('color', styles[0].color) === true &&
+			COLORS.map(({ colors }) => colors[styles[0].color]).find((name) => name)
+	);
+	/** Without a box, there is nothing to swap, and it is plain instead. */
+	const possible = (relation: Relation) => relation !== 'swapped' || canSwap(marks.food);
+	/** The colours of Tokyo Night come with its theme. */
+	const groups = $derived(
+		COLORS.filter(
+			({ title, colors }) => title !== 'Tokyo Night' || kinds.some((kind) => marks[kind].color in colors)
+		)
+	);
+
+	function change(choice: Partial<Settings>) {
+		settings.change(choice);
+		onchange();
+	}
+	const restyle = (choice: Partial<Style>) =>
+		change(
+			Object.fromEntries((who === 'all' ? kinds : [who]).map((kind) => [kind, { ...marks[kind], ...choice }]))
+		);
 </script>
+
+{#snippet relation(part: 'amount' | 'note', title: string, example: Mention)}
+	<fieldset aria-label={title}>
+		<legend class="quiet">{title}</legend>
+		<div class="tiles">
+			{#each relations as value}
+				<Tile
+					name={part}
+					label={t(RELATIONS[value])}
+					chosen={value === (possible(marks[part]) ? marks[part] : 'plain')}
+					disabled={!possible(value)}
+					onchoose={() => change({ [part]: value })}
+				>
+					<span>
+						{#if possible(value)}<Mentioned
+								mention={example}
+								marks={{ ...marks, [part]: value }}
+							/>{:else}–{/if}
+					</span>
+				</Tile>
+			{/each}
+		</div>
+	</fieldset>
+{/snippet}
 
 <div class="look">
 	<Choice
 		title={t('What to change')}
 		untitled
-		columns={3}
-		values={kinds}
-		chosen={kind}
-		onchoose={(other) => (kind = other)}
+		columns={kinds.length + 1}
+		snug
+		values={['all', ...kinds] as const}
+		chosen={who}
+		onchoose={(other) => (who = other)}
 	>
-		{#snippet label(kind)}{t(KINDS[kind])}{/snippet}
+		{#snippet label(value)}{value === 'all' ? t('All') : t(KINDS[value])}{/snippet}
 	</Choice>
 
 	<div class="options">
-		{#if kind === 'amount'}
-			<Choice
-				title={t('Position')}
-				values={PLACES}
-				chosen={settings.current.place}
-				onchoose={(place) => choose({ place })}
-			>
-				{#snippet label(place)}
-					{#if place === 'list'}{t('As a list')}{:else}<Mentioned mention={food} {place} />{/if}
-				{/snippet}
-			</Choice>
-			<Switch on={settings.current.joined} onturn={(joined) => choose({ joined })}>
-				{t('Look like the ingredient')}
-			</Switch>
+		<fieldset>
+			<legend class="quiet">{t('Form')}</legend>
+			<div class="tiles">
+				{#each forms as form}
+					<Tile
+						name="form"
+						label={t(FORMS[form])}
+						chosen={has('form', form)}
+						onchoose={() => restyle({ form })}
+					>
+						<Mark style={{ ...common, form }}>{word}</Mark>
+					</Tile>
+				{/each}
+			</div>
+		</fieldset>
+
+		<fieldset>
+			<legend class="quiet">{t('Font')}</legend>
+			<div class="fonts">
+				<div class="tiles">
+					<Tile label={t('Bold')} chosen={has('bold', true)} onchoose={(bold) => restyle({ bold })}>
+						<Mark style={{ ...common, bold: true }}>{t('Bold')}</Mark>
+					</Tile>
+					<Tile label={t('Italic')} chosen={has('italic', true)} onchoose={(italic) => restyle({ italic })}>
+						<Mark style={{ ...common, italic: true }}>{t('Italic')}</Mark>
+					</Tile>
+				</div>
+				{#if who === 'all'}
+					<div class="tiles" role="group" aria-label={t('Font size')}>
+						{#each sizes as size}
+							<Tile
+								name="size"
+								label={t(SIZES[size])}
+								chosen={size === marks.size}
+								onchoose={() => change({ size })}
+							>
+								<span style:font-size="{LETTERS[size]}px">A</span>
+							</Tile>
+						{/each}
+					</div>
+				{/if}
+			</div>
+		</fieldset>
+
+		{#if who === 'food'}
+			{@render relation('amount', t('Amount'), measured)}
+			{@render relation('note', t('Addition'), noted)}
 		{/if}
 
-		{#if !joined}
-			<fieldset>
-				<legend class="quiet">{t('Colour')}: {t(COLORS[style.color])}</legend>
-				<div class="colors">
-					{#each colors as color (color)}
-						<label>
-							<input
-								type="radio"
-								name="color"
-								aria-label={t(COLORS[color])}
-								checked={color === style.color}
-								onchange={() => restyle({ color })}
-							/>
-							{#if color === 'none' || color === 'soft'}
-								{t(COLORS[color])}
-							{:else}
-								<Mark {kind} tint={color}>{examples[kind]}</Mark>
-							{/if}
-						</label>
+		<fieldset>
+			<legend class="quiet">{t('Colour')}{colorName ? `: ${t(colorName)}` : ''}</legend>
+			<!-- Real words on the page of a recipe: in a box, the other way round, and as mere text -->
+			<div class="colors">
+				{#each groups as { title, colors }}
+					<h3 class="quiet">{t(title)}</h3>
+					{#each Object.entries(colors) as [color, name]}
+						<Tile
+							name="color"
+							label={t(name)}
+							chosen={has('color', color)}
+							onchoose={() => restyle({ color })}
+						>
+							<span class="trio">
+								<Mark style={{ ...common, color, form: 'box' }}>{examples.time}</Mark>
+								<Mark style={{ ...common, color, form: 'swapped' }}>{t('Salt')}</Mark>
+								<Mark style={{ ...common, color }}>{t('Pot')}</Mark>
+							</span>
+						</Tile>
 					{/each}
-				</div>
-			</fieldset>
-			<Choice title={t('Font')} values={fonts} chosen={style.font} onchoose={(font) => restyle({ font })}>
-				{#snippet label(font)}<span class={font}>{t(FONTS[font])}</span>{/snippet}
-			</Choice>
-			<Switch on={style.box} onturn={(box) => restyle({ box })}>{t('In a box')}</Switch>
-			{#if style.color !== 'none'}
-				<Switch on={style.brief} onturn={(brief) => restyle({ brief })}>
-					{t('Coloured in the short version')}
-				</Switch>
-			{/if}
-		{/if}
+				{/each}
+			</div>
+		</fieldset>
 	</div>
 </div>
 
@@ -114,61 +195,46 @@
 		gap: 8px;
 	}
 	.options {
-		--under: var(--bg);
-		--over: light-dark(var(--field), color-mix(in srgb, var(--ink) 16%, var(--field)));
 		display: grid;
 		gap: 18px;
 		padding: 16px;
 		border-radius: 22px;
 		background: var(--field);
 	}
-	.bold {
-		font-weight: 600;
-	}
-	.italic {
-		font-style: italic;
-	}
-
-	/* Two without a colour, then the others in the order of the rainbow */
-	.colors {
+	.tiles {
 		display: grid;
-		grid-template-columns: repeat(4, 1fr);
+		grid-auto-columns: minmax(0, 1fr);
+		grid-auto-flow: column;
 		gap: 6px;
 	}
-	label {
-		position: relative;
+	.fonts {
+		display: flex;
+		gap: 18px;
+	}
+	.fonts > .tiles {
+		flex: 1;
+	}
+	.colors {
+		--height: 38px;
 		display: grid;
-		place-content: center;
-		min-height: 42px;
-		border-radius: 12px;
+		grid-template-columns: 1fr 1fr;
+		padding: 2px 6px 8px;
+		border-radius: 16px;
 		background: var(--bg);
-		color: var(--dim);
+	}
+	h3 {
+		grid-column: 1 / -1;
+		margin: 10px 8px 2px;
 		font-size: 14px;
-		line-height: 1.3;
-		text-align: center;
-		white-space: nowrap;
-		cursor: pointer;
+		font-weight: 400;
 	}
-	label:nth-child(-n + 2) {
-		grid-column: span 2;
+	.trio {
+		display: flex;
+		gap: 5px;
 	}
-	label:has(:checked) {
-		box-shadow: 0 0 0 2px var(--accent);
-	}
-	label:has(:focus-visible) {
-		outline: 2px solid var(--accent);
-		outline-offset: 4px;
-	}
-	input {
-		position: absolute;
-		opacity: 0;
-	}
-	@media (max-width: 359px) {
-		label {
-			font-size: 12.5px;
-		}
-		label :global(.box) {
-			padding-inline: 2px;
+	@media (max-width: 339px) {
+		.trio {
+			gap: 3px;
 		}
 	}
 </style>

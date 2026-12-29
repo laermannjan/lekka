@@ -2,8 +2,9 @@
 	import { show } from './amount.ts';
 	import { t } from './language.ts';
 	import Mark from './Mark.svelte';
-	import Mentioned from './Mentioned.svelte';
+	import { related } from './marks.ts';
 	import type { Mention, Step } from './recipe.ts';
+	import Sentence from './Sentence.svelte';
 	import { settings } from './settings.svelte.ts';
 	import Words from './Words.svelte';
 
@@ -17,21 +18,19 @@
 	}
 	let { step, brief = false, picture, done = $bindable(false) }: Props = $props();
 
-	const { place, joined, strike } = $derived(settings.current);
+	const marks = $derived(settings.current);
+	const { list, strike } = $derived(settings.current);
 	/** Without a heading, the text is all that says what to do. */
 	const short = $derived(brief && !!step.title);
-	const asList = $derived(place === 'list');
 	const timers = $derived(step.parts.filter((part) => part.kind === 'timer'));
 	const needed = $derived(
 		step.parts.filter(
 			(part): part is Mention => part.kind === 'food' || (part.kind === 'tool' && !!part.state)
 		)
 	);
+	/** In a list, amounts look the way they do in the text. */
+	const amounts = $derived(related(marks.food, marks.amount));
 </script>
-
-{#snippet timer(text: string)}
-	<Mark kind="time" where={short ? 'brief' : 'text'}>{text.replaceAll(' ', '\u00a0')}</Mark>
-{/snippet}
 
 <label class={{ done, struck: done && strike, brief }}>
 	<input type="checkbox" bind:checked={done} aria-labelledby="step-{step.number}" />
@@ -39,24 +38,23 @@
 		<div class="top">
 			<h3 id="step-{step.number}">{step.title || t('Step {number}', { number: step.number })}</h3>
 			{#if short}<span class="timers">
-					{#each timers as { text }}{@render timer(text)}{/each}
+					{#each timers as { text }}<Mark kind="time" style={marks.time}>{text}</Mark>{/each}
 				</span>{/if}
 		</div>
 
-		{#if (short || asList) && needed.length}
+		{#if (short || list) && needed.length}
 			<ul>
 				{#each needed as { kind, name, optional, amount, state }}
 					<li>
 						<span>
-							<Mark {kind} where="brief">{name}</Mark>
-							<small>
-								<Mark kind="note" where="brief">
-									{optional ? `${t('optional')} ` : ''}<Words text={state} where="brief" />
-								</Mark>
-							</small>
+							<Mark {kind} style={marks[kind]} flat>{name}</Mark>
+							<small>{optional ? `${t('optional')} ` : ''}<Words text={state} flat={short} /></small>
 						</span>
 						{#if amount}
-							<strong><Mark kind={joined ? 'food' : 'amount'} where="brief">{show(amount)}</Mark></strong>
+							<strong>
+								{#if amounts}<Mark kind="food" style={amounts} flat={short}>{show(amount)}</Mark>
+								{:else}{show(amount)}{/if}
+							</strong>
 						{/if}
 					</li>
 				{/each}
@@ -65,11 +63,7 @@
 
 		{#if !short}
 			<p class="text">
-				{#each step.parts as part}
-					{#if part.kind === 'text'}<Words text={part.text} where="text" />
-					{:else if part.kind === 'timer'}{@render timer(part.text)}
-					{:else}<Mentioned mention={part} />{/if}
-				{/each}
+				<Sentence parts={step.parts} {marks} bare={list} />
 			</p>
 			{#if picture}<img src={picture} alt="" loading="lazy" />{/if}
 			{#each step.notes as note}<p class="note"><Words text={note} /></p>{/each}
@@ -109,7 +103,8 @@
 	.done :global(.mark) {
 		opacity: 0.85;
 	}
-	.struck :is(.text, li) {
+	.struck :is(.text, li),
+	.struck :global(.pair) {
 		text-decoration: line-through;
 		text-decoration-thickness: 1px;
 	}
@@ -171,9 +166,6 @@
 		color: var(--dim);
 		font-weight: 600;
 		white-space: nowrap;
-	}
-	strong :global(.tinted) {
-		font-weight: 600;
 	}
 	li small {
 		color: var(--soft);
