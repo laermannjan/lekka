@@ -407,73 +407,115 @@ test('pictures from the phone, and where they go when the recipe changes', async
 });
 
 test('everybody decides how a recipe looks', async ({ page }) => {
-	const choose = (what: string) => page.getByRole('radio', { name: what, exact: true }).check();
-	const color = (name: string) =>
-		page
-			.getByRole('group', { name: /^Colour:/ })
-			.getByRole('radio', { name, exact: true })
-			.check();
+	const choose = (group: string | RegExp, name: string) =>
+		page.getByRole('group', { name: group }).getByRole('radio', { name, exact: true }).first().check();
+	const theme = (name: string) => page.getByRole('radio', { name, exact: true }).first();
 	const sample = page.getByRole('group', { name: 'Preview' });
-	const colorOf = (words: string) =>
-		page
-			.getByRole('main')
-			.getByRole('listitem')
-			.first()
-			.getByText(words, { exact: true })
-			.evaluate((element) => getComputedStyle(element).color);
+	const inSample = (words: string) => sample.getByText(words, { exact: true });
+	const look = (words: Locator) =>
+		words.evaluate((element) => {
+			const { color, backgroundColor, fontStyle } = getComputedStyle(element);
+			return { color, box: backgroundColor, fontStyle };
+		});
+	const none = 'rgba(0, 0, 0, 0)';
 
 	await signIn(page, '/settings');
-	await color('Yellow');
-	// A tap on a word leads to what can be changed about it
-	await sample.getByText('12\u00a0h').click();
-	await expect(page.getByRole('radio', { name: 'Times' })).toBeChecked();
-	await color('Pink');
-	await choose('Amounts');
-	await choose('water (285 g)');
-	await expect(sample).toContainText('sourdough (50 g; ripe) and water (285 g; about 50 °C) in a bowl');
-	await page.getByRole('switch', { name: 'Look like the ingredient' }).uncheck();
-	await color('Violet');
+	await expect(theme('Calm')).toBeChecked();
+	await expect(sample).toContainText('50 g sourdough (ripe) and 285 g water (about 50 °C) in a bowl');
 
+	// Everything at once, then one kind by itself. A tap on a word leads to what can be changed about it.
+	await choose('Form', 'Filled box');
+	const [bowl, time] = [await look(inSample('bowl')), await look(inSample('12 h'))];
+	expect(bowl.box).not.toBe(none);
+	expect(time.box).not.toBe(none);
+	await inSample('12 h').click();
+	await expect(page.getByRole('radio', { name: 'Time', exact: true })).toBeChecked();
+	await choose('Form', 'Only text');
+	await choose(/^Colour/, 'Raspberry');
+	await page.getByRole('checkbox', { name: 'Italic' }).check();
+	expect(await look(inSample('12 h'))).toMatchObject({ box: none, fontStyle: 'italic' });
+	expect(await look(inSample('bowl'))).toEqual(bowl);
+
+	// An amount has the two colours of its food the other way round
+	await choose('What to change', 'Ingredient');
+	await choose('Form', 'Box');
+	await choose(/^Colour/, 'Basil');
+	await choose('Amount', 'Colours swapped');
+	await choose('Addition', 'Colours swapped');
+	const [food, amount, addition] = [inSample('water'), inSample('285 g'), inSample('about 50 °C')];
+	const box = await look(food);
+	expect(await look(amount)).toMatchObject({ color: box.box, box: box.color });
+	expect(await look(addition)).toMatchObject({ color: box.box, box: box.color });
+	// Without a box, there is nothing to swap
+	await choose('Form', 'Dotted line');
+	await expect(
+		page.getByRole('group', { name: 'Amount' }).getByRole('radio', { name: 'Colours swapped' })
+	).toBeDisabled();
+	await expect(sample).toContainText('285 g water (about 50 °C)');
+	await press(page, 'Undo');
+	expect(await look(amount)).toMatchObject({ color: box.box, box: box.color });
+
+	// A recipe looks like that as well. In short, only the colour is left.
 	await page.goto('/recipe/Pfannkuchen');
-	const [milk, amount] = [await colorOf('Milch'), await colorOf('250\u00a0ml')];
-	expect(milk).not.toBe(amount);
-	await press(page, 'In short');
-	// Foods keep their colour in the short version. Amounts do so only if somebody wants that.
-	expect(await colorOf('Milch')).toBe(milk);
-	expect(await colorOf('250\u00a0ml')).not.toBe(amount);
-
-	// The accent is for buttons and ticks, and leaves the words alone
-	await page.goto('/settings');
-	const accent = () =>
-		page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tint'));
-	const neutral = await accent();
-	await page
-		.getByRole('group', { name: /^Accent/ })
-		.getByRole('radio', { name: 'Teal' })
-		.check();
-	expect(await accent()).not.toBe(neutral);
-	await page.goto('/recipe/Pfannkuchen');
-	expect(await colorOf('Milch')).toBe(milk);
-
-	// A palette changes what the colours look like, but not what has which
-	await page.goto('/settings');
-	await page.getByText('Vivid').click();
-	await page.goto('/recipe/Pfannkuchen');
-	expect(await colorOf('Milch')).not.toBe(milk);
-
-	await press(page, 'Full text');
 	const step = page.getByRole('main').getByRole('listitem').first();
+	const milk = step.getByText('Milch', { exact: true });
+	expect(await look(milk)).toEqual(box);
+	await press(page, 'In short');
+	expect(await look(milk)).toEqual({ ...box, box: none });
+	await press(page, 'Full text');
+
 	const lines = () => step.locator('.text').evaluate((text) => getComputedStyle(text).textDecorationLine);
 	await step.getByRole('checkbox').check();
 	expect(await lines()).toBe('line-through');
 	await page.goto('/settings');
 	await page.getByRole('switch', { name: 'Strike through finished steps' }).uncheck();
+	await page.getByRole('switch', { name: 'Amounts in a list of their own' }).check();
 	await page.goto('/recipe/Pfannkuchen');
 	expect(await lines()).toBe('none');
+	await expect(step.getByRole('list').getByText('250 ml')).toBeVisible();
+	await expect(step.locator('.text')).not.toContainText('250');
+});
 
-	await page.goto('/settings');
-	await press(page, 'Back to standard');
-	await expect(sample).toContainText('50 g sourdough (ripe) and 285 g water (about 50 °C) in a bowl');
+test('a theme changes everything at once, and can bring its own page along', async ({ page }) => {
+	const theme = (name: string) => page.getByRole('radio', { name, exact: true }).first();
+	const behind = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+	const accent = (name: string) =>
+		page.getByRole('group', { name: /^Accent/ }).getByRole('radio', { name, exact: true });
+
+	await signIn(page, '/settings');
+	await accent('Teal').check();
+	const before = await behind();
+	await theme('Berries').check();
+	await expect(theme('Calm')).not.toBeChecked();
+	expect(await behind()).toBe(before);
+
+	await theme('Tokyo Night').check();
+	expect(await behind()).not.toBe(before);
+	await expect(accent('Teal')).not.toBeChecked();
+	// It is in sight when one comes back
+	await page.reload();
+	await expect(theme('Tokyo Night')).toBeChecked();
+	await expect(page.locator('.card', { hasText: 'Tokyo Night' })).toBeInViewport({ ratio: 0.9 });
+
+	// Its page goes with it, and the accent is what it was
+	await theme('Garden').check();
+	expect(await behind()).toBe(before);
+	await expect(accent('Teal')).toBeChecked();
+	await press(page, 'Undo');
+	await expect(theme('Tokyo Night')).toBeChecked();
+	await accent('Neutral').check();
+	await expect(theme('Tokyo Night')).not.toBeChecked();
+});
+
+test('what somebody chose in an earlier Lekka still holds', async ({ page }) => {
+	await page.addInitScript(() => {
+		const time = { font: 'italic', color: 'pink', box: true, brief: true };
+		localStorage.settings ??= JSON.stringify({ value: { palette: 'vivid', time }, since: Date.now() });
+	});
+	await signIn(page, '/recipe/Erdkruste');
+	const time = page.getByRole('main').getByText('12 h', { exact: true }).first();
+	await expect(time).toHaveCSS('font-style', 'italic');
+	await expect(time).toHaveAttribute('data-color', 'pink');
 });
 
 test.describe('without a copy on the device', () => {

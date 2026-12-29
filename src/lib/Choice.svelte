@@ -6,6 +6,8 @@
 		/** Leaves the title to those who cannot see that it goes without saying */
 		untitled?: boolean;
 		columns?: number;
+		/** Whether each gets the room it needs, instead of all the same */
+		snug?: boolean;
 		values: Value[];
 		chosen: Value;
 		onchoose: (value: Value) => void;
@@ -17,6 +19,7 @@
 		untitled = false,
 		values,
 		columns = values.length > 3 ? 2 : values.length,
+		snug = false,
 		chosen,
 		onchoose,
 		label
@@ -28,7 +31,7 @@
 <!-- One of a few, side by side -->
 <fieldset aria-label={title}>
 	{#if !untitled}<legend class="quiet">{title}</legend>{/if}
-	<div style:grid-template-columns="repeat({columns}, 1fr)">
+	<div style:grid-template-columns="repeat({columns}, {snug ? 'auto' : '1fr'})">
 		{#each values as value}
 			<label>
 				<input type="radio" name={id} {value} checked={value === chosen} onchange={() => onchoose(value)} />

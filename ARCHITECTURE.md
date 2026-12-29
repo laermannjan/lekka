@@ -37,8 +37,9 @@ without a connection.
 | `src/lib/compare.ts`         | Says what is different about an earlier version                            |
 | `src/lib/device.svelte.ts`   | What a device remembers: ticks, amounts, drafts                            |
 | `src/lib/Roll.svelte`        | The part of a screen that scrolls. The page itself never does              |
-| `src/lib/settings.svelte.ts` | How recipes look on a device, and what there is to choose from             |
-| `src/colors.css`             | The eight colours, and what palettes and accents make of them              |
+| `src/lib/marks.ts`           | What stands out in a recipe: the forms, colours and themes there are       |
+| `src/lib/settings.svelte.ts` | How recipes look on a device, and how to take a change of that back        |
+| `src/colors.css`             | Every colour in light and dark, checked by `src/colors.test.ts`            |
 | `src/lib/language.ts`        | What the screens say, in English and German                                |
 | `src/lib/*.svelte`           | The parts a screen is made of                                              |
 | `src/lib/server/cookbook.ts` | The folder: list, save, remove, and never overwrite somebody else's change |
