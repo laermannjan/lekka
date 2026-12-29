@@ -523,6 +523,8 @@ test.describe('without a copy on the device', () => {
 
 	test('nobody is told to be signed out when that did not work', async ({ page }) => {
 		await signIn(page, '/settings');
+		// While the page is still on its way, not all it asks for later would be caught
+		await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 		await page.route('/sign-out', (route) => route.fulfill({ status: 500 }));
 		await press(page, 'Sign out');
 		await expect(page.getByText('Not signed out.')).toBeVisible();
