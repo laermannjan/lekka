@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mark, type Kind } from './mark.ts';
+import { insert, type Kind } from './insert.ts';
 
 /** Marks what stands between the brackets, and shows the cursor as |. */
 function press(kind: Kind, text: string): string {
 	const from = text.indexOf('[');
 	const plain = text.replace(/[[\]]/g, '');
-	const edit = mark(kind, plain, from, text.indexOf(']') - 1);
+	const edit = insert(kind, plain, from, text.indexOf(']') - 1);
 	const result = plain.slice(0, edit.from) + edit.text + plain.slice(edit.to);
 	return `${result.slice(0, edit.cursor)}|${result.slice(edit.cursor)}`;
 }

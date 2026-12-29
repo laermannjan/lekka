@@ -27,7 +27,7 @@
 
 <!-- One of a few, side by side -->
 <fieldset aria-label={title}>
-	{#if !untitled}<legend>{title}</legend>{/if}
+	{#if !untitled}<legend class="quiet">{title}</legend>{/if}
 	<div style:grid-template-columns="repeat({columns}, 1fr)">
 		{#each values as value}
 			<label>
@@ -39,17 +39,6 @@
 </fieldset>
 
 <style>
-	fieldset {
-		margin: 0;
-		padding: 0;
-		border: 0;
-	}
-	legend {
-		margin-bottom: 8px;
-		padding: 0;
-		color: var(--soft);
-		font-size: 15px;
-	}
 	/* `--under` and `--over` are for a choice that stands on a grey area itself */
 	div {
 		display: grid;

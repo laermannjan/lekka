@@ -9,7 +9,7 @@
 	import type { Entry } from './entry.ts';
 	import Icon from './Icon.svelte';
 	import { t, type Text } from './language.ts';
-	import { mark, type Kind } from './mark.ts';
+	import { insert, type Kind } from './insert.ts';
 	import { tell, tellFailed } from './notice.svelte.ts';
 	import { changeServings } from './write.ts';
 	import { read } from './recipe.ts';
@@ -103,7 +103,7 @@
 
 	function press(kind: Kind) {
 		// Not `text`, because a file from Windows has two signs at the end of a line, and the field counts one
-		const edit = mark(kind, field.value, field.selectionStart, field.selectionEnd);
+		const edit = insert(kind, field.value, field.selectionStart, field.selectionEnd);
 		field.focus();
 		field.setRangeText(edit.text, edit.from, edit.to);
 		field.setSelectionRange(edit.cursor, edit.cursor);

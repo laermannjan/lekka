@@ -68,6 +68,15 @@ ul,
 ol {
 	list-style: none;
 }
+fieldset {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+legend {
+	margin-bottom: 8px;
+	padding: 0;
+}
 h1 {
 	margin: 10px 0 16px;
 	font-size: 30px;

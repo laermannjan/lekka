@@ -387,6 +387,10 @@ test('pictures from the phone, and where they go when the recipe changes', async
 	await expect.poll(shown).toBe('1200 red');
 	expect(readFileSync('.test/Erdkruste.4.jpg').equals(first)).toBe(true);
 
+	// Lekka has a copy of its own, because the one of the browser may be gone any time
+	const address = await step.getByRole('presentation').getAttribute('src');
+	const kept = () => page.evaluate(async (address) => !!(await caches.match(address)), address!);
+	await expect.poll(kept).toBe(true);
 	await context.setOffline(true);
 	await page.reload();
 	await expect(page.getByText('No connection')).toBeVisible();

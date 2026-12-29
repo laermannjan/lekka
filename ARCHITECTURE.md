@@ -29,6 +29,8 @@ without a connection.
 | `src/lib/recipe.ts`          | Turns the text of a file into steps and a shopping list, for any amount    |
 | `src/lib/write.ts`           | Changes amounts in that text, and nothing else                             |
 | `src/lib/amount.ts`          | Adds, converts, shows and reads amounts                                    |
+| `src/lib/convert.ts`         | What everything becomes when somebody has more or less of one food         |
+| `src/lib/insert.ts`          | Writes the signs of Cooklang for the buttons of the editor                 |
 | `src/lib/pictures.ts`        | Which picture belongs to which step, also after a change                   |
 | `src/lib/api.ts`             | What browser and server say to each other                                  |
 | `src/lib/change.ts`          | Changes and deletes a recipe, and offers to take that back                 |

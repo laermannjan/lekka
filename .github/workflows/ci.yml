@@ -46,6 +46,20 @@ jobs:
       - uses: docker/build-push-action@v7
         with:
           context: .
+          load: true
+          tags: lekka
+      # What does not start, or cannot write to the folder, is never published
+      - run: |
+          docker run -d --name lekka -p 8080:8080 -v "$PWD/tests/recipes:/recipes" lekka
+          curl -fsS --retry 20 --retry-delay 1 --retry-all-errors localhost:8080/api/recipes | grep Erdkruste >/dev/null
+          curl -fsS -X PUT -H 'content-type: application/json' -o /dev/null \
+            -d '{"text":"Ziehen lassen.","seen":null,"steps":[]}' localhost:8080/api/recipes/Tee
+          test -O tests/recipes/Tee.cook
+      - if: failure()
+        run: docker logs lekka
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
           # On a pull request the image is only built, never published.
           push: ${{ github.event_name == 'push' }}
           platforms: linux/amd64,linux/arm64
